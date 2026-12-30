@@ -1,0 +1,40 @@
+# Environment & secrets
+.env
+.env.*
+!.env.example
+
+# Sidecar state, databases, vectors & audit logs (NEVER commit real vault derivations)
+sidecar/
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+*.npy
+*.npz
+*.faiss
+audit_logs/
+vault_snapshots/
+user_vault/
+local_vault/
+
+# Python build & caches
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+dist/
+build/
+*.egg-info/
+.venv/
+venv/
+
+# OS & editor junk
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

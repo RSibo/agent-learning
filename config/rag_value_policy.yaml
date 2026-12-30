@@ -1,0 +1,87 @@
+policy_version: "1.0.0"
+
+# 1. Genre-specific decay & authority priors
+source_priors:
+  foundational_paper:
+    half_life_days: 3650        # ~10 years
+    decay_curve: "power_law"    # slow tail
+    retention_floor: 0.45       # never decays below 0.45
+    base_authority: 0.92
+  empirical_paper:
+    half_life_days: 730         # ~2 years
+    decay_curve: "exponential"
+    retention_floor: 0.20
+    base_authority: 0.85
+  survey_review:
+    half_life_days: 1095        # ~3 years
+    decay_curve: "power_law"
+    retention_floor: 0.35
+    base_authority: 0.90
+  engineering_blog:
+    half_life_days: 365         # ~1 year
+    decay_curve: "exponential"
+    retention_floor: 0.10
+    base_authority: 0.60
+  news_commentary_blog:
+    half_life_days: 90          # ~3 months
+    decay_curve: "exponential"
+    retention_floor: 0.02
+    base_authority: 0.35
+
+# 2. Offline forgetting & consolidation metabolism
+metabolism:
+  echo_cluster_cosine_threshold: 0.68
+  derivative_penalty_multiplier: 0.50
+  parametric_mastery_prune_above: 0.85     # LLM already knows >=85% of passage
+  utility_reinforcement:
+    signal: "cited_in_answer"              # NOT raw retrieval hits
+    ema_alpha: 0.20
+    cold_start_prior: 0.50
+    cold_start_days: 30
+    exploration_epsilon: 0.08              # 8% traffic reserves a slot for untested docs
+  sleeping_beauty_guardrail:
+    enabled: true
+    min_authority: 0.80
+    min_novelty: 0.70
+    protected_min_tier: "warm_gist"        # Never demote below Warm Gist
+  tier_thresholds:
+    hot_min_retention: 0.62
+    warm_gist_min_retention: 0.32
+    cold_archive_min_retention: 0.12
+    # Below 0.12 -> tombstone (reversible, excluded from ANN)
+  gist_compression:
+    target_ratio: 0.15                     # Compact structured claim card
+    min_faithfulness: 0.95                 # Numeric / metric preservation gate
+    preserve_fields: ["thesis", "key_metrics", "limitations", "provenance_uri"]
+
+# 3. Online task-mode retrieval & reranking profiles
+task_profiles:
+  qa:
+    weights: { relevance: 0.48, novelty: 0.16, authority: 0.16, recency: 0.10, utility: 0.10 }
+    mmr_lambda: 0.80
+    token_length_exponent: 0.25
+    token_budget: 3500
+    allowed_tiers: ["hot", "warm_gist"]
+    cold_fallback_threshold: 0.55
+    superseded_multiplier: 0.25
+    derivative_multiplier: 0.45
+
+  research_summary:
+    weights: { relevance: 0.30, novelty: 0.26, authority: 0.20, recency: 0.12, utility: 0.12 }
+    mmr_lambda: 0.55
+    token_length_exponent: 0.15
+    token_budget: 12000
+    allowed_tiers: ["hot", "warm_gist"]
+    cold_fallback_threshold: 0.45
+    superseded_multiplier: 0.70
+    derivative_multiplier: 0.65
+
+  executive_briefing:
+    weights: { relevance: 0.28, novelty: 0.14, authority: 0.26, recency: 0.22, utility: 0.10 }
+    mmr_lambda: 0.65
+    token_length_exponent: 0.35
+    token_budget: 6000
+    allowed_tiers: ["warm_gist", "hot"]
+    cold_fallback_threshold: 0.60
+    superseded_multiplier: 0.15
+    derivative_multiplier: 0.35

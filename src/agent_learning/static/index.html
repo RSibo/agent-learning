@@ -1,0 +1,1213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Agent Learning Workbench — Value-Driven RAG Memory Metabolism</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --surface: #121a2f;
+      --surface-2: #18233e;
+      --border: #263556;
+      --text: #e6edf8;
+      --muted: #93a4c3;
+      --primary: #5b8cff;
+      --primary-fg: #ffffff;
+      --success: #22c55e;
+      --warning: #f59e0b;
+      --danger: #ef4444;
+      --info: #38bdf8;
+      --purple: #a78bfa;
+      --code-bg: #0a0f1d;
+    }
+    body.light {
+      --bg: #f6f8fc;
+      --surface: #ffffff;
+      --surface-2: #f0f4fa;
+      --border: #d5dfee;
+      --text: #0f172a;
+      --muted: #475569;
+      --primary: #2563eb;
+      --primary-fg: #ffffff;
+      --success: #16a34a;
+      --warning: #d97706;
+      --danger: #dc2626;
+      --info: #0284c7;
+      --purple: #7c3aed;
+      --code-bg: #f1f5f9;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      font-size: 13px;
+      line-height: 1.45;
+    }
+    .container { max-width: 1420px; margin: 0 auto; padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+    }
+    .subcard {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 11px;
+    }
+    .row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+    .between { justify-content: space-between; }
+    .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; }
+    .grid-main { display: grid; grid-template-columns: 350px minmax(0, 1fr); gap: 12px; align-items: start; }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    @media (max-width: 1024px) {
+      .grid-main { grid-template-columns: 1fr; }
+      .grid-2 { grid-template-columns: 1fr; }
+    }
+    h1 { margin: 0; font-size: 17px; font-weight: 700; letter-spacing: -0.01em; }
+    h2 { margin: 0 0 8px 0; font-size: 14px; font-weight: 650; }
+    h3 { margin: 0 0 6px 0; font-size: 12px; font-weight: 650; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+    .muted { color: var(--muted); }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 600;
+      border: 1px solid var(--border); background: var(--surface-2); color: var(--text);
+    }
+    .pill-llm { border-color: var(--success); color: var(--success); }
+    .pill-heuristic { border-color: var(--warning); color: var(--warning); }
+    .pill-fallback { border-color: var(--danger); color: var(--danger); background: rgba(239,68,68,0.12); }
+    .pill-info { border-color: var(--info); color: var(--info); }
+    .banner {
+      border-radius: 10px; padding: 9px 12px; font-size: 12px; display: none;
+      border: 1px solid var(--warning); background: rgba(245,158,11,0.12); color: var(--text);
+    }
+    .banner.danger { border-color: var(--danger); background: rgba(239,68,68,0.14); }
+    .banner.show { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+    button {
+      cursor: pointer; border-radius: 8px; border: 1px solid var(--border);
+      background: var(--surface-2); color: var(--text); padding: 6px 11px;
+      font-size: 12px; font-weight: 600; transition: 0.15s ease;
+    }
+    button:hover { border-color: var(--primary); }
+    button.primary { background: var(--primary); border-color: var(--primary); color: var(--primary-fg); }
+    button.success { background: var(--success); border-color: var(--success); color: #fff; }
+    button.danger { background: rgba(239,68,68,0.15); border-color: var(--danger); color: var(--danger); }
+    button.active { background: var(--primary); border-color: var(--primary); color: var(--primary-fg); }
+    .tabs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 8px; border-bottom: 1px solid var(--border); margin-bottom: 12px; }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+    .slider-row { margin-bottom: 8px; }
+    .slider-row label { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-bottom: 2px; }
+    input[type="range"] { width: 100%; accent-color: var(--primary); cursor: pointer; }
+    input[type="text"], select {
+      background: var(--code-bg); color: var(--text); border: 1px solid var(--border);
+      border-radius: 8px; padding: 6px 10px; font-size: 12px;
+    }
+    pre {
+      background: var(--code-bg); border: 1px solid var(--border); border-radius: 8px;
+      padding: 10px; overflow-x: auto; font-size: 11.5px; line-height: 1.45; margin: 0;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th, td { text-align: left; padding: 7px 6px; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-weight: 600; font-size: 11px; text-transform: uppercase; }
+    tr.clickable:hover { background: var(--surface-2); cursor: pointer; }
+    .tier-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; }
+    .span-chip { display: block; padding: 6px 8px; border-radius: 6px; margin-bottom: 5px; border-left: 3px solid var(--border); font-size: 12px; }
+    .span-high { background: rgba(34,197,94,0.12); border-left-color: var(--success); }
+    .span-med { background: rgba(56,189,248,0.09); border-left-color: var(--info); }
+    .span-low { background: rgba(239,68,68,0.12); border-left-color: var(--danger); }
+    .kpi-val { font-size: 20px; font-weight: 700; margin-top: 3px; }
+    .bar-track { height: 7px; border-radius: 999px; background: var(--code-bg); overflow: hidden; display: flex; margin-top: 6px; }
+    .toast {
+      position: fixed; right: 16px; bottom: 16px; background: var(--surface);
+      border: 1px solid var(--primary); color: var(--text); padding: 9px 14px;
+      border-radius: 10px; font-size: 12px; display: none; z-index: 999; box-shadow: 0 10px 25px rgba(0,0,0,0.35);
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- Global Header -->
+    <header class="card row between">
+      <div>
+        <div class="row">
+          <h1>Agent Learning Workbench</h1>
+          <span id="vault-pill" class="pill pill-info">Read-Only Vault: --</span>
+          <span id="provider-pill" class="pill">--</span>
+          <span id="mode-badge-pill" class="pill pill-heuristic">--</span>
+        </div>
+        <div class="muted" style="font-size:12px; margin-top:4px;">
+          Value-driven forgetting, cognitive decay, echo-cluster collapse, EVoI retrieval &amp; sleep-time consolidation (Sidecar-isolated).
+        </div>
+      </div>
+      <div class="row">
+        <span class="muted" style="font-size:12px; font-weight:600;">Task Lens:</span>
+        <button id="lens-qa" onclick="selectTaskMode('qa')">Precision Q&amp;A</button>
+        <button id="lens-research_summary" onclick="selectTaskMode('research_summary')">Research Summary</button>
+        <button id="lens-executive_briefing" onclick="selectTaskMode('executive_briefing')">Executive Briefing</button>
+        <button onclick="toggleTheme()" title="Toggle light/dark theme">☀/☾</button>
+      </div>
+    </header>
+
+    <!-- Explicit Degradation / Embedding Space Mismatch Banners (Invariants #1 & #2) -->
+    <div id="fallback-banner" class="banner danger">
+      <div id="fallback-banner-text"></div>
+      <span class="pill pill-fallback">FALLBACK OFFLINE</span>
+    </div>
+    <div id="reindex-banner" class="banner">
+      <div id="reindex-banner-text"></div>
+      <button class="primary" onclick="triggerReindex()">Re-Index with Active Provider</button>
+    </div>
+
+    <!-- Top KPI Strip -->
+    <section class="grid-4">
+      <div class="card">
+        <div class="muted" style="font-size:11px; text-transform:uppercase;">Memory Tier Distribution</div>
+        <div id="kpi-tiers" class="kpi-val mono">--</div>
+        <div id="kpi-tier-bar" class="bar-track"></div>
+      </div>
+      <div class="card">
+        <div class="muted" style="font-size:11px; text-transform:uppercase;">Active Token Footprint</div>
+        <div class="row" style="align-items:baseline;">
+          <div id="kpi-tokens" class="kpi-val mono">--</div>
+          <span id="kpi-savings" style="color:var(--success); font-weight:600;">--</span>
+        </div>
+        <div class="muted" style="font-size:11px; margin-top:3px;">Warm Gists compress full notes ~10×</div>
+      </div>
+      <div class="card">
+        <div class="muted" style="font-size:11px; text-transform:uppercase;">Guardrails &amp; Safety</div>
+        <div id="kpi-guardrails" class="kpi-val" style="font-size:15px;">--</div>
+        <div id="kpi-approvals" class="muted" style="font-size:11px; margin-top:4px;">--</div>
+      </div>
+      <div class="card">
+        <div class="muted" style="font-size:11px; text-transform:uppercase;">Embedding Space (Invariant #1)</div>
+        <div id="kpi-emb-space" class="mono" style="font-size:12px; font-weight:700; margin-top:6px;">--</div>
+        <div id="kpi-rollback" class="muted" style="font-size:11px; margin-top:5px;">Rollback Rate: --</div>
+      </div>
+    </section>
+
+    <!-- Main Workbench Grid -->
+    <div class="grid-main">
+      <!-- LEFT COLUMN: Modules 1 & 2 -->
+      <aside style="display:flex; flex-direction:column; gap:12px;">
+        <!-- Module 1: Task-Mode Lens & Weight Mixer -->
+        <div class="card">
+          <div class="row between" style="margin-bottom:8px;">
+            <h2 style="margin:0;">1. EVoI Weight Mixer</h2>
+            <button onclick="resetToSavedPolicy()" style="padding:3px 8px; font-size:11px;">Reset</button>
+          </div>
+          <div class="slider-row">
+            <label><span>Query Relevance (w_rel)</span><span id="lbl-w-rel" class="mono">0.48</span></label>
+            <input id="w-rel" type="range" min="0" max="1" step="0.02" oninput="onWeightSlider()" />
+          </div>
+          <div class="slider-row">
+            <label><span>Parametric Novelty (w_nov)</span><span id="lbl-w-nov" class="mono">0.16</span></label>
+            <input id="w-nov" type="range" min="0" max="1" step="0.02" oninput="onWeightSlider()" />
+          </div>
+          <div class="slider-row">
+            <label><span>Epistemic Authority (w_auth)</span><span id="lbl-w-auth" class="mono">0.16</span></label>
+            <input id="w-auth" type="range" min="0" max="1" step="0.02" oninput="onWeightSlider()" />
+          </div>
+          <div class="slider-row">
+            <label><span>Temporal Freshness (w_rec)</span><span id="lbl-w-rec" class="mono">0.10</span></label>
+            <input id="w-rec" type="range" min="0" max="1" step="0.02" oninput="onWeightSlider()" />
+          </div>
+          <div class="slider-row">
+            <label><span>Cited Utility EMA (w_util)</span><span id="lbl-w-util" class="mono">0.10</span></label>
+            <input id="w-util" type="range" min="0" max="1" step="0.02" oninput="onWeightSlider()" />
+          </div>
+          <hr style="border:none; border-top:1px solid var(--border); margin:10px 0;" />
+          <div class="slider-row">
+            <label><span>MMR Diversity (λ, lower = more diverse)</span><span id="lbl-mmr" class="mono">0.80</span></label>
+            <input id="mmr-lambda" type="range" min="0.2" max="1.0" step="0.05" oninput="onPolicyTweak()" />
+          </div>
+          <div class="slider-row">
+            <label><span>Derivative Echo Multiplier</span><span id="lbl-deriv" class="mono">0.45×</span></label>
+            <input id="deriv-mult" type="range" min="0.1" max="1.0" step="0.05" oninput="onPolicyTweak()" />
+          </div>
+          <div class="slider-row">
+            <label><span>Superseded Claim Multiplier</span><span id="lbl-super" class="mono">0.25×</span></label>
+            <input id="super-mult" type="range" min="0.05" max="1.0" step="0.05" oninput="onPolicyTweak()" />
+          </div>
+          <div class="slider-row">
+            <label><span>Hot → Warm Gist Cutoff</span><span id="lbl-hot-cut" class="mono">0.62</span></label>
+            <input id="hot-cut" type="range" min="0.38" max="0.86" step="0.02" oninput="onPolicyTweak()" />
+          </div>
+          <label class="row between" style="cursor:pointer; margin-top:6px;">
+            <span>Sleeping Beauty Guardrail (Protect ≥ Warm)</span>
+            <input id="sb-guard" type="checkbox" checked onchange="onPolicyTweak()" />
+          </label>
+        </div>
+
+        <!-- Module 2: Decay & Half-Life Curve Sculptor -->
+        <div class="card">
+          <div class="row between" style="margin-bottom:6px;">
+            <h2 style="margin:0;">2. Decay Curve Sculptor</h2>
+            <div class="row" style="gap:4px;">
+              <button onclick="addSimulatedCitation()" style="padding:3px 7px; font-size:11px;">+ Cite Spike</button>
+              <button onclick="clearSimulatedCitations()" style="padding:3px 7px; font-size:11px;">Clear</button>
+            </div>
+          </div>
+          <div class="slider-row">
+            <label><span>Empirical Paper Half-Life</span><span id="lbl-hl-emp" class="mono">730 d</span></label>
+            <input id="hl-emp" type="range" min="180" max="2500" step="30" oninput="onDecaySlider()" />
+          </div>
+          <div class="slider-row">
+            <label><span>Engineering Blog Half-Life</span><span id="lbl-hl-eng" class="mono">365 d</span></label>
+            <input id="hl-eng" type="range" min="60" max="1095" step="15" oninput="onDecaySlider()" />
+          </div>
+          <div class="slider-row">
+            <label><span>News/Recap Blog Half-Life</span><span id="lbl-hl-news" class="mono">90 d</span></label>
+            <input id="hl-news" type="range" min="15" max="365" step="15" oninput="onDecaySlider()" />
+          </div>
+          <svg id="decay-svg" viewBox="0 0 320 130" style="width:100%; height:130px;"></svg>
+          <div class="row" style="font-size:11px; margin-top:4px;">
+            <span><span class="tier-dot" style="background:var(--purple);"></span>Foundational</span>
+            <span><span class="tier-dot" style="background:var(--primary);"></span>Empirical</span>
+            <span><span class="tier-dot" style="background:var(--warning);"></span>Eng Blog</span>
+            <span><span class="tier-dot" style="background:var(--danger);"></span>News/Recap</span>
+          </div>
+        </div>
+      </aside>
+
+      <!-- RIGHT COLUMN: Modules 3 through 8 -->
+      <main class="card" style="min-width:0;">
+        <div class="tabs">
+          <button id="tabbtn-quadrant" class="active" onclick="openTab('quadrant')">3. Value Quadrant</button>
+          <button id="tabbtn-clusters" onclick="openTab('clusters')">4. Echo Clusters</button>
+          <button id="tabbtn-surprisal" onclick="openTab('surprisal')">5. Mastery &amp; Density</button>
+          <button id="tabbtn-pareto" onclick="openTab('pareto')">6. Counterfactual Lab</button>
+          <button id="tabbtn-supersession" onclick="openTab('supersession')">7. Drift Radar</button>
+          <button id="tabbtn-policy" onclick="openTab('policy')">8. Policy, Sleep/Dream &amp; Skills</button>
+        </div>
+
+        <!-- TAB 3: 2D Value Landscape Quadrant Explorer -->
+        <section id="tab-quadrant" class="tab-panel active">
+          <div class="grid-2" style="grid-template-columns: 1.55fr 1fr;">
+            <div>
+              <svg id="quadrant-svg" viewBox="0 0 560 350" style="width:100%; max-height:360px;"></svg>
+              <div class="row muted" style="font-size:11px; margin-top:4px;">
+                <span><span class="tier-dot" style="background:var(--success);"></span>Tier 0: Hot</span>
+                <span><span class="tier-dot" style="background:var(--warning);"></span>Tier 1: Warm Gist</span>
+                <span><span class="tier-dot" style="background:var(--info);"></span>Tier 2: Cold</span>
+                <span><span class="tier-dot" style="background:var(--danger);"></span>Tier 3: Tombstone</span>
+              </div>
+            </div>
+            <div id="chunk-inspector" class="subcard">
+              <div class="muted">Click any dot on the Value Landscape to inspect metadata, log an ACT-R citation, or restore its tier.</div>
+            </div>
+          </div>
+          <div style="margin-top:12px; overflow-x:auto;">
+            <table>
+              <thead>
+                <tr>
+                  <th>Chunk</th>
+                  <th>Genre</th>
+                  <th>Novelty</th>
+                  <th>Auth</th>
+                  <th>Utility</th>
+                  <th>Retention</th>
+                  <th>Tier</th>
+                </tr>
+              </thead>
+              <tbody id="corpus-tbody"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- TAB 4: Echo-Cluster & Canonicalization Inspector -->
+        <section id="tab-clusters" class="tab-panel">
+          <div class="subcard row between" style="margin-bottom:10px;">
+            <div style="flex:1; min-width:220px;">
+              <label style="display:flex; justify-content:space-between; font-size:12px; margin-bottom:3px;">
+                <span>Echo-Cluster Cosine Threshold (τ)</span>
+                <span id="lbl-echo-tau" class="mono">0.68</span>
+              </label>
+              <input id="echo-tau" type="range" min="0.50" max="0.96" step="0.02" value="0.68" oninput="loadClusters()" />
+            </div>
+            <div id="cluster-stats" class="mono" style="font-size:12px;">--</div>
+          </div>
+          <div id="clusters-container" style="display:flex; flex-direction:column; gap:10px;"></div>
+        </section>
+
+        <!-- TAB 5: Parametric Mastery & Information-Density Gauge -->
+        <section id="tab-surprisal" class="tab-panel">
+          <div class="row between" style="margin-bottom:10px;">
+            <select id="surprisal-select" onchange="loadSurprisal()" style="min-width:280px; max-width:100%;"></select>
+            <div id="surprisal-badge-row" class="row"></div>
+          </div>
+          <div class="grid-2">
+            <div class="subcard">
+              <h3>Span-Level Surprisal Heatmap</h3>
+              <div id="surprisal-metrics" class="row" style="margin-bottom:8px;"></div>
+              <div id="surprisal-spans"></div>
+            </div>
+            <div class="subcard">
+              <h3>Tier-1 Warm Gist Card &amp; Faithfulness Gate</h3>
+              <div id="gist-meta" class="row" style="margin-bottom:8px;"></div>
+              <pre id="gist-preview" style="white-space:pre-wrap;"></pre>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 6: Counterfactual Forgetting Lab ("What-If Pareto Simulator") -->
+        <section id="tab-pareto" class="tab-panel">
+          <div class="subcard" style="margin-bottom:10px;">
+            <div class="row between" style="margin-bottom:8px;">
+              <h3 style="margin:0;">6A. Golden Eval 6-Metric Scorecard &amp; Pareto Frontier (100% → 15% Retention)</h3>
+              <button class="primary" onclick="loadPareto()">Re-Run Counterfactual Sweep</button>
+            </div>
+            <div id="eval-scorecard" class="grid-4" style="margin-bottom:10px;"></div>
+            <svg id="pareto-svg" viewBox="0 0 680 185" style="width:100%; max-height:195px;"></svg>
+          </div>
+          <div class="subcard">
+            <h3>6B. Live Side-by-Side Retrieval Diff (Naive Cosine vs. Policy EVoI + MMR)</h3>
+            <div class="row" style="margin-bottom:8px;">
+              <input id="compare-query" type="text" style="flex:1; min-width:240px;"
+                     value="How does LLM Mastery-Score pruning reduce RAG corpus redundancy and what F1 improvement did Zero-RAG report?" />
+              <button class="primary" onclick="runRetrievalCompare()">Compare Retrieval</button>
+            </div>
+            <div id="golden-chips" class="row" style="margin-bottom:8px;"></div>
+            <div id="compare-meta" class="muted mono" style="font-size:11px; margin-bottom:8px;"></div>
+            <div class="grid-2">
+              <div>
+                <h3>Naive RAG Top-5 (Unpruned Baseline)</h3>
+                <div id="naive-results" style="display:flex; flex-direction:column; gap:7px;"></div>
+              </div>
+              <div>
+                <h3 style="color:var(--primary);">Value-Prioritized Top-5 (Active Policy)</h3>
+                <div id="policy-results" style="display:flex; flex-direction:column; gap:7px;"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 7: Epistemic Drift & Supersession Radar -->
+        <section id="tab-supersession" class="tab-panel">
+          <div class="row between" style="margin-bottom:8px;">
+            <div class="muted">Deterministic epistemic provenance edges govern stale claims per task mode (verify or reject candidate conflicts below).</div>
+            <button onclick="loadSupersession()">Refresh</button>
+          </div>
+          <div id="supersession-list" style="display:flex; flex-direction:column; gap:8px;"></div>
+        </section>
+
+        <!-- TAB 8: Policy Diff, YAML Export, Guarded Metabolism & Sleep/Dream + Skills -->
+        <section id="tab-policy" class="tab-panel">
+          <div class="grid-2" style="margin-bottom:12px;">
+            <div class="subcard">
+              <div class="row between" style="margin-bottom:8px;">
+                <h3 style="margin:0;">Live Policy YAML &amp; Diff</h3>
+                <div class="row" style="gap:5px;">
+                  <button onclick="copyPolicyYaml()">Copy YAML</button>
+                  <button class="primary" onclick="saveCurrentPolicy()">Save Policy</button>
+                </div>
+              </div>
+              <pre id="yaml-diff-box" style="max-height:240px;"></pre>
+            </div>
+            <div class="subcard">
+              <div class="row between" style="margin-bottom:8px;">
+                <h3 style="margin:0;">Guarded Metabolism &amp; Rollback</h3>
+                <div class="row" style="gap:5px;">
+                  <button onclick="runMetabolism(true)">Dry-Run</button>
+                  <button class="primary" onclick="runMetabolism(false)">Apply (Stage Cold)</button>
+                </div>
+              </div>
+              <div id="metabolism-summary" class="muted" style="font-size:12px; margin-bottom:8px;">Run Dry-Run or Apply to inspect proposed transitions and stage Cold/Tombstone demotions for human approval.</div>
+              <div id="audit-queue" style="display:flex; flex-direction:column; gap:6px; max-height:190px; overflow-y:auto;"></div>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="subcard">
+              <div class="row between" style="margin-bottom:8px;">
+                <h3 style="margin:0;">Nightly Sleep / Dream Digest</h3>
+                <button class="primary" onclick="triggerSleepDream()">Run Sleep/Dream Cycle</button>
+              </div>
+              <div id="sleep-digest-container" style="display:flex; flex-direction:column; gap:8px;"></div>
+            </div>
+            <div class="subcard">
+              <h3>Procedural Skill Library (Staged → Promoted)</h3>
+              <div id="skills-container" style="display:flex; flex-direction:column; gap:8px;"></div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+  <div id="toast" class="toast"></div>
+
+  <script>
+    let savedPolicy = null;
+    let draftPolicy = null;
+    let currentTaskMode = "qa";
+    let corpusChunks = [];
+    let selectedChunkId = null;
+    let simulatedCitations = [];
+    let lastMetabolismRunId = null;
+
+    function toast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.style.display = "block";
+      setTimeout(() => { el.style.display = "none"; }, 2600);
+    }
+
+    function toggleTheme() {
+      document.body.classList.toggle("light");
+    }
+
+    function tierColor(tier) {
+      if (tier === "hot") return "var(--success)";
+      if (tier === "warm_gist") return "var(--warning)";
+      if (tier === "cold") return "var(--info)";
+      return "var(--danger)";
+    }
+
+    function modeBadgeHTML(mode, reason) {
+      if (mode === "llm") return `<span class="pill pill-llm">LIVE LLM</span>`;
+      if (mode === "fallback_offline") {
+        const title = reason ? `title="${escapeHtml(reason)}"` : "";
+        return `<span class="pill pill-fallback" ${title}>FALLBACK OFFLINE</span>`;
+      }
+      return `<span class="pill pill-heuristic">HEURISTIC / OFFLINE</span>`;
+    }
+
+    function escapeHtml(s) {
+      return String(s || "").replace(/[&<>"']/g, m => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m]));
+    }
+
+    async function api(path, opts = {}) {
+      const res = await fetch(path, {
+        headers: { "Content-Type": "application/json" },
+        ...opts
+      });
+      if (!res.ok) {
+        const err = await res.text();
+        throw new Error(err || `HTTP ${res.status}`);
+      }
+      return res.json();
+    }
+
+    function openTab(tabName) {
+      document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active"));
+      document.querySelectorAll(".tabs button").forEach(b => b.classList.remove("active"));
+      document.getElementById(`tab-${tabName}`).classList.add("active");
+      document.getElementById(`tabbtn-${tabName}`).classList.add("active");
+
+      if (tabName === "clusters") loadClusters();
+      if (tabName === "surprisal") loadSurprisal();
+      if (tabName === "pareto") { loadPareto(); runRetrievalCompare(); }
+      if (tabName === "supersession") loadSupersession();
+      if (tabName === "policy") { refreshPolicyDiff(); loadAuditQueue(); loadSleepAndSkills(); }
+    }
+
+    async function loadStatus() {
+      const st = await api("/api/status");
+      document.getElementById("vault-pill").textContent = `Read-Only Vault: ${st.vault_label}`;
+      const ps = st.provider_status;
+      const spec = ps.embedding_spec;
+      document.getElementById("provider-pill").textContent = `Provider: ${ps.provider} (${spec.model} · ${spec.dims}d)`;
+
+      const modePill = document.getElementById("mode-badge-pill");
+      modePill.className = "pill " + (ps.intelligence_mode === "llm" ? "pill-llm" : (ps.intelligence_mode === "fallback_offline" ? "pill-fallback" : "pill-heuristic"));
+      modePill.textContent = ps.intelligence_mode === "llm"
+        ? `LIVE LLM (${ps.llm_model})`
+        : (ps.intelligence_mode === "fallback_offline" ? "FALLBACK OFFLINE (API ERROR)" : "HEURISTIC / OFFLINE (ZERO-KEY)");
+
+      const fbBanner = document.getElementById("fallback-banner");
+      if (ps.fallback_warning) {
+        document.getElementById("fallback-banner-text").textContent = `Transient API degradation detected: ${ps.fallback_warning}. Outputs are transparently badged as FALLBACK OFFLINE.`;
+        fbBanner.classList.add("show");
+      } else {
+        fbBanner.classList.remove("show");
+      }
+
+      const rxBanner = document.getElementById("reindex-banner");
+      if (st.reindex_required) {
+        document.getElementById("reindex-banner-text").textContent =
+          `Embedding space mismatch detected: active space is (${spec.provider}, ${spec.model}, ${spec.dims}d). Raw cosines are NEVER mixed across spaces; RRF rank-only fusion is active until re-indexed.`;
+        rxBanner.classList.add("show");
+      } else {
+        rxBanner.classList.remove("show");
+      }
+
+      const tc = st.tier_counts;
+      document.getElementById("kpi-tiers").textContent = `${tc.hot}H / ${tc.warm_gist}W / ${tc.cold}C / ${tc.tombstone}T`;
+      const tot = Math.max(1, st.chunk_count);
+      document.getElementById("kpi-tier-bar").innerHTML = [
+        { k: "hot", c: "var(--success)" },
+        { k: "warm_gist", c: "var(--warning)" },
+        { k: "cold", c: "var(--info)" },
+        { k: "tombstone", c: "var(--danger)" }
+      ].map(x => `<div style="width:${(tc[x.k] / tot) * 100}%; background:${x.c};"></div>`).join("");
+
+      document.getElementById("kpi-tokens").textContent = `${(st.effective_tokens / 1000).toFixed(1)}k tok`;
+      document.getElementById("kpi-savings").textContent = `-${st.token_savings_pct}%`;
+      document.getElementById("kpi-guardrails").textContent = `${st.sleeping_beauty_protected_count} Sleeping Beauties Protected`;
+      document.getElementById("kpi-approvals").textContent = `${st.pending_approvals} Cold/Tombstone transitions awaiting approval`;
+      document.getElementById("kpi-emb-space").textContent = `${spec.provider}:${spec.model}:${spec.dims}`;
+      document.getElementById("kpi-rollback").textContent = `Rollback Rate: ${(st.rollback_rate * 100).toFixed(1)}% · ${st.chunk_count} chunks`;
+    }
+
+    async function loadPolicy() {
+      const data = await api("/api/policy");
+      savedPolicy = structuredClone(data.policy);
+      draftPolicy = structuredClone(data.policy);
+      selectTaskMode(currentTaskMode);
+    }
+
+    function resetToSavedPolicy() {
+      draftPolicy = structuredClone(savedPolicy);
+      selectTaskMode(currentTaskMode);
+      toast("Draft sliders reset to saved policy.");
+    }
+
+    function selectTaskMode(mode) {
+      currentTaskMode = mode;
+      ["qa", "research_summary", "executive_briefing"].forEach(m => {
+        document.getElementById(`lens-${m}`).classList.toggle("active", m === mode);
+      });
+      if (!draftPolicy) return;
+      const p = draftPolicy.task_profiles[mode];
+      document.getElementById("w-rel").value = p.weights.relevance;
+      document.getElementById("w-nov").value = p.weights.novelty;
+      document.getElementById("w-auth").value = p.weights.authority;
+      document.getElementById("w-rec").value = p.weights.recency;
+      document.getElementById("w-util").value = p.weights.utility;
+      document.getElementById("mmr-lambda").value = p.mmr_lambda;
+      document.getElementById("deriv-mult").value = p.derivative_multiplier;
+      document.getElementById("super-mult").value = p.superseded_multiplier;
+      document.getElementById("hot-cut").value = draftPolicy.metabolism.tier_thresholds.hot_min_retention;
+      document.getElementById("sb-guard").checked = draftPolicy.metabolism.sleeping_beauty_guardrail.enabled;
+
+      document.getElementById("hl-emp").value = draftPolicy.source_priors.empirical_paper.half_life_days;
+      document.getElementById("hl-eng").value = draftPolicy.source_priors.engineering_blog.half_life_days;
+      document.getElementById("hl-news").value = draftPolicy.source_priors.news_commentary_blog.half_life_days;
+
+      syncControlLabels();
+      loadDecayCurves();
+      if (document.getElementById("tab-pareto").classList.contains("active")) runRetrievalCompare();
+      if (document.getElementById("tab-policy").classList.contains("active")) refreshPolicyDiff();
+    }
+
+    function syncControlLabels() {
+      const p = draftPolicy.task_profiles[currentTaskMode];
+      document.getElementById("lbl-w-rel").textContent = p.weights.relevance.toFixed(2);
+      document.getElementById("lbl-w-nov").textContent = p.weights.novelty.toFixed(2);
+      document.getElementById("lbl-w-auth").textContent = p.weights.authority.toFixed(2);
+      document.getElementById("lbl-w-rec").textContent = p.weights.recency.toFixed(2);
+      document.getElementById("lbl-w-util").textContent = p.weights.utility.toFixed(2);
+      document.getElementById("lbl-mmr").textContent = p.mmr_lambda.toFixed(2);
+      document.getElementById("lbl-deriv").textContent = `${p.derivative_multiplier.toFixed(2)}×`;
+      document.getElementById("lbl-super").textContent = `${p.superseded_multiplier.toFixed(2)}×`;
+      document.getElementById("lbl-hot-cut").textContent = draftPolicy.metabolism.tier_thresholds.hot_min_retention.toFixed(2);
+      document.getElementById("lbl-hl-emp").textContent = `${Math.round(draftPolicy.source_priors.empirical_paper.half_life_days)} d`;
+      document.getElementById("lbl-hl-eng").textContent = `${Math.round(draftPolicy.source_priors.engineering_blog.half_life_days)} d`;
+      document.getElementById("lbl-hl-news").textContent = `${Math.round(draftPolicy.source_priors.news_commentary_blog.half_life_days)} d`;
+    }
+
+    function onWeightSlider() {
+      const raw = {
+        relevance: parseFloat(document.getElementById("w-rel").value),
+        novelty: parseFloat(document.getElementById("w-nov").value),
+        authority: parseFloat(document.getElementById("w-auth").value),
+        recency: parseFloat(document.getElementById("w-rec").value),
+        utility: parseFloat(document.getElementById("w-util").value)
+      };
+      const sum = raw.relevance + raw.novelty + raw.authority + raw.recency + raw.utility || 1;
+      const norm = {
+        relevance: +(raw.relevance / sum).toFixed(4),
+        novelty: +(raw.novelty / sum).toFixed(4),
+        authority: +(raw.authority / sum).toFixed(4),
+        recency: +(raw.recency / sum).toFixed(4),
+        utility: 0
+      };
+      norm.utility = +(1.0 - norm.relevance - norm.novelty - norm.authority - norm.recency).toFixed(4);
+      draftPolicy.task_profiles[currentTaskMode].weights = norm;
+      syncControlLabels();
+      if (document.getElementById("tab-policy").classList.contains("active")) refreshPolicyDiff();
+    }
+
+    function onPolicyTweak() {
+      const p = draftPolicy.task_profiles[currentTaskMode];
+      p.mmr_lambda = parseFloat(document.getElementById("mmr-lambda").value);
+      p.derivative_multiplier = parseFloat(document.getElementById("deriv-mult").value);
+      p.superseded_multiplier = parseFloat(document.getElementById("super-mult").value);
+      const hotCut = parseFloat(document.getElementById("hot-cut").value);
+      draftPolicy.metabolism.tier_thresholds.hot_min_retention = hotCut;
+      draftPolicy.metabolism.tier_thresholds.warm_gist_min_retention = Math.max(0.18, +(hotCut - 0.30).toFixed(2));
+      draftPolicy.metabolism.tier_thresholds.cold_archive_min_retention = Math.max(0.05, +(hotCut - 0.50).toFixed(2));
+      draftPolicy.metabolism.sleeping_beauty_guardrail.enabled = document.getElementById("sb-guard").checked;
+      syncControlLabels();
+      if (document.getElementById("tab-policy").classList.contains("active")) refreshPolicyDiff();
+    }
+
+    function onDecaySlider() {
+      draftPolicy.source_priors.empirical_paper.half_life_days = parseFloat(document.getElementById("hl-emp").value);
+      draftPolicy.source_priors.engineering_blog.half_life_days = parseFloat(document.getElementById("hl-eng").value);
+      draftPolicy.source_priors.news_commentary_blog.half_life_days = parseFloat(document.getElementById("hl-news").value);
+      syncControlLabels();
+      loadDecayCurves();
+      if (document.getElementById("tab-policy").classList.contains("active")) refreshPolicyDiff();
+    }
+
+    function addSimulatedCitation() {
+      const nextDay = Math.min(1650, 240 + simulatedCitations.length * 360);
+      simulatedCitations.push(nextDay);
+      loadDecayCurves();
+      toast(`Simulated ACT-R citation event at day ${nextDay}`);
+    }
+
+    function clearSimulatedCitations() {
+      simulatedCitations = [];
+      loadDecayCurves();
+    }
+
+    async function loadDecayCurves() {
+      if (!draftPolicy) return;
+      const data = await api("/api/decay-curve", {
+        method: "POST",
+        body: JSON.stringify({
+          horizon_days: 1825,
+          citation_days: simulatedCitations,
+          policy_override: draftPolicy
+        })
+      });
+      const svg = document.getElementById("decay-svg");
+      const W = 320, H = 130, pL = 30, pR = 8, pT = 10, pB = 22;
+      const pw = W - pL - pR, ph = H - pT - pB;
+      const genres = [
+        { k: "foundational_paper", c: "var(--purple)" },
+        { k: "empirical_paper", c: "var(--primary)" },
+        { k: "engineering_blog", c: "var(--warning)" },
+        { k: "news_commentary_blog", c: "var(--danger)" }
+      ];
+      let html = `
+        <line x1="${pL}" y1="${pT}" x2="${pL}" y2="${H-pB}" stroke="var(--border)"/>
+        <line x1="${pL}" y1="${H-pB}" x2="${W-pR}" y2="${H-pB}" stroke="var(--border)"/>
+        <line x1="${pL}" y1="${pT+ph*0.5}" x2="${W-pR}" y2="${pT+ph*0.5}" stroke="var(--border)" stroke-dasharray="3,3"/>
+        <text x="${pL-4}" y="${pT+4}" text-anchor="end" font-size="10" fill="var(--muted)">1.0</text>
+        <text x="${pL-4}" y="${pT+ph*0.5+3}" text-anchor="end" font-size="10" fill="var(--muted)">0.5</text>
+        <text x="${pL-4}" y="${H-pB}" text-anchor="end" font-size="10" fill="var(--muted)">0.0</text>
+        <text x="${pL}" y="${H-5}" font-size="10" fill="var(--muted)">0y</text>
+        <text x="${pL+pw*0.5}" y="${H-5}" text-anchor="middle" font-size="10" fill="var(--muted)">2.5y</text>
+        <text x="${W-pR}" y="${H-5}" text-anchor="end" font-size="10" fill="var(--muted)">5y</text>
+      `;
+      for (const cd of simulatedCitations) {
+        const cx = pL + (cd / 1825) * pw;
+        html += `<line x1="${cx.toFixed(1)}" y1="${pT}" x2="${cx.toFixed(1)}" y2="${H-pB}" stroke="var(--success)" stroke-dasharray="2,2" opacity="0.7"/>`;
+      }
+      for (const g of genres) {
+        const pts = data.curves[g.k].points;
+        const d = pts.map((pt, i) => {
+          const x = pL + (pt.day / 1825) * pw;
+          const y = pT + (1 - pt.reinforced) * ph;
+          return `${i === 0 ? "M" : "L"}${x.toFixed(1)},${y.toFixed(1)}`;
+        }).join(" ");
+        html += `<path d="${d}" fill="none" stroke="${g.c}" stroke-width="2"/>`;
+      }
+      svg.innerHTML = html;
+    }
+
+    async function loadCorpus() {
+      const data = await api("/api/corpus");
+      corpusChunks = data.chunks;
+      if (!selectedChunkId && corpusChunks.length) {
+        const sb = corpusChunks.find(c => c.sleeping_beauty_protected) || corpusChunks[0];
+        selectedChunkId = sb.chunk_id;
+      }
+      renderQuadrant();
+      renderCorpusTable();
+      populateSurprisalSelect();
+    }
+
+    function renderQuadrant() {
+      const svg = document.getElementById("quadrant-svg");
+      const W = 560, H = 350, pL = 50, pR = 16, pT = 22, pB = 40;
+      const pw = W - pL - pR, ph = H - pT - pB;
+      const mx = pL + pw * 0.5, my = pT + ph * 0.5;
+      let html = `
+        <rect x="${pL}" y="${pT}" width="${pw/2}" height="${ph/2}" fill="var(--info)" fill-opacity="0.06"/>
+        <rect x="${mx}" y="${pT}" width="${pw/2}" height="${ph/2}" fill="var(--success)" fill-opacity="0.07"/>
+        <rect x="${pL}" y="${my}" width="${pw/2}" height="${ph/2}" fill="var(--muted)" fill-opacity="0.06"/>
+        <rect x="${mx}" y="${my}" width="${pw/2}" height="${ph/2}" fill="var(--danger)" fill-opacity="0.07"/>
+        <rect x="${pL}" y="${pT}" width="${pw}" height="${ph}" fill="none" stroke="var(--border)"/>
+        <line x1="${mx}" y1="${pT}" x2="${mx}" y2="${pT+ph}" stroke="var(--border)" stroke-dasharray="4,4"/>
+        <line x1="${pL}" y1="${my}" x2="${pL+pw}" y2="${my}" stroke="var(--border)" stroke-dasharray="4,4"/>
+        <text x="${pL+8}" y="${pT+15}" font-size="11" font-weight="700" fill="var(--info)">SLEEPING BEAUTIES (Protect)</text>
+        <text x="${pL+pw-8}" y="${pT+15}" text-anchor="end" font-size="11" font-weight="700" fill="var(--success)">CORE PILLARS (Keep Hot)</text>
+        <text x="${pL+8}" y="${pT+ph-8}" font-size="11" font-weight="700" fill="var(--muted)">DEAD WEIGHT (Archive)</text>
+        <text x="${pL+pw-8}" y="${pT+ph-8}" text-anchor="end" font-size="11" font-weight="700" fill="var(--danger)">ECHO / NOISE MAGNETS</text>
+        <text x="${pL+pw/2}" y="${H-8}" text-anchor="middle" font-size="12" fill="var(--muted)">Observed Citation Utility EMA →</text>
+        <text x="15" y="${pT+ph/2}" text-anchor="middle" font-size="12" fill="var(--muted)" transform="rotate(-90 15 ${pT+ph/2})">Intrinsic Informational Value →</text>
+      `;
+      corpusChunks.forEach((c, idx) => {
+        // Small deterministic jitter on x when many cold-start chunks share 0.50 utility
+        const jitter = ((idx % 7) - 3) * 0.015;
+        const ux = Math.max(0.04, Math.min(0.96, c.utility_ema + jitter));
+        const iy = Math.max(0.04, Math.min(0.96, c.intrinsic_value));
+        const cx = pL + ux * pw;
+        const cy = pT + (1 - iy) * ph;
+        const isSel = c.chunk_id === selectedChunkId;
+        const r = isSel ? 9 : (c.is_canonical ? 6.5 : 5);
+        html += `
+          <g style="cursor:pointer;" onclick="selectChunk('${escapeHtml(c.chunk_id)}')">
+            ${isSel ? `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="14" fill="${tierColor(c.memory_tier)}" fill-opacity="0.25"/>` : ""}
+            <circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${r}" fill="${tierColor(c.memory_tier)}" stroke="${isSel ? 'var(--text)' : 'var(--surface)'}" stroke-width="${isSel ? 2.2 : 1.3}"/>
+          </g>
+        `;
+      });
+      svg.innerHTML = html;
+      renderInspector();
+    }
+
+    function selectChunk(cid) {
+      selectedChunkId = cid;
+      renderQuadrant();
+      renderCorpusTable();
+    }
+
+    function renderInspector() {
+      const box = document.getElementById("chunk-inspector");
+      const c = corpusChunks.find(x => x.chunk_id === selectedChunkId);
+      if (!c) return;
+      box.innerHTML = `
+        <div class="row between" style="margin-bottom:6px;">
+          <span class="mono" style="font-weight:700; font-size:11px;">${escapeHtml(c.chunk_id)}</span>
+          <span class="pill" style="border-color:${tierColor(c.memory_tier)}; color:${tierColor(c.memory_tier)};">${c.memory_tier.toUpperCase()}</span>
+        </div>
+        <div style="font-weight:700; margin-bottom:6px;">${escapeHtml(c.title)}</div>
+        <div class="row" style="margin-bottom:8px;">
+          <span class="pill">${c.source_genre.replace(/_/g, " ")}</span>
+          <span class="pill">${c.token_count} tok</span>
+          ${modeBadgeHTML(c.novelty_mode, c.fallback_reason)}
+        </div>
+        <div style="font-size:12px; display:grid; grid-template-columns:1fr 1fr; gap:5px; margin-bottom:8px;">
+          <div>Novelty: <b class="mono">${(c.parametric_novelty*100).toFixed(0)}%</b></div>
+          <div>Authority: <b class="mono">${(c.authority_score*100).toFixed(0)}%</b></div>
+          <div>Info Density: <b class="mono">${(c.info_density*100).toFixed(0)}%</b></div>
+          <div>Utility EMA: <b class="mono">${(c.utility_ema*100).toFixed(0)}%</b></div>
+          <div>Retention: <b class="mono">${c.retention_score.toFixed(2)}</b></div>
+          <div>Citations: <b class="mono">${c.citation_count}</b></div>
+        </div>
+        <div class="muted" style="font-size:11px; margin-bottom:8px;">
+          Cluster: <span class="mono">${escapeHtml(c.echo_cluster_id || "none")}</span> · ${c.is_canonical ? "Canonical Anchor" : `Derivative Echo (Unique Delta ${c.unique_delta_pct}%)`}
+          ${c.superseded_by ? `<br/><span style="color:var(--danger);">Superseded by: ${escapeHtml(c.superseded_by)}</span>` : ""}
+          ${c.sleeping_beauty_protected ? `<br/><span style="color:var(--info);">Protected by Sleeping Beauty Guardrail</span>` : ""}
+        </div>
+        <div class="row">
+          <button class="success" onclick="logCitation('${escapeHtml(c.chunk_id)}')">+ Log Cited Utility</button>
+          ${c.memory_tier !== "hot" ? `<button onclick="restoreChunk('${escapeHtml(c.chunk_id)}')">Restore to Hot</button>` : ""}
+        </div>
+      `;
+    }
+
+    function renderCorpusTable() {
+      const tbody = document.getElementById("corpus-tbody");
+      const sorted = [...corpusChunks].sort((a, b) => b.retention_score - a.retention_score);
+      tbody.innerHTML = sorted.map(c => `
+        <tr class="clickable" onclick="selectChunk('${escapeHtml(c.chunk_id)}')" style="${c.chunk_id === selectedChunkId ? 'background:var(--surface-2);' : ''}">
+          <td>
+            <div style="font-weight:600;">${escapeHtml(c.title)}</div>
+            <div class="muted mono" style="font-size:11px;">
+              ${escapeHtml(c.chunk_id)}
+              ${!c.is_canonical ? ' · <span style="color:var(--danger);">ECHO</span>' : ''}
+              ${c.superseded_by ? ' · <span style="color:var(--warning);">SUPERSEDED</span>' : ''}
+              ${c.sleeping_beauty_protected ? ' · <span style="color:var(--info);">SB-GUARD</span>' : ''}
+            </div>
+          </td>
+          <td class="muted">${c.source_genre.replace(/_/g, " ")}</td>
+          <td class="mono">${(c.parametric_novelty*100).toFixed(0)}%</td>
+          <td class="mono">${(c.authority_score*100).toFixed(0)}%</td>
+          <td class="mono">${(c.utility_ema*100).toFixed(0)}%</td>
+          <td class="mono"><b>${c.retention_score.toFixed(2)}</b></td>
+          <td><span class="tier-dot" style="background:${tierColor(c.memory_tier)};"></span>${c.memory_tier}</td>
+        </tr>
+      `).join("");
+    }
+
+    async function logCitation(cid) {
+      const res = await api("/api/citations/log", {
+        method: "POST",
+        body: JSON.stringify({ chunk_id: cid, query: "workbench_manual_citation", task_mode: currentTaskMode, utility_weight: 1.0 })
+      });
+      toast(`Logged verified citation for ${cid} (utility_ema=${res.utility_ema.toFixed(2)})`);
+      await loadCorpus();
+      await loadStatus();
+    }
+
+    async function restoreChunk(cid) {
+      await api("/api/chunks/restore", { method: "POST", body: JSON.stringify({ chunk_id: cid, target_tier: "hot" }) });
+      toast(`Restored ${cid} to Tier 0 (Hot)`);
+      await loadCorpus();
+      await loadStatus();
+    }
+
+    async function loadClusters() {
+      const tau = parseFloat(document.getElementById("echo-tau").value);
+      document.getElementById("lbl-echo-tau").textContent = tau.toFixed(2);
+      const data = await api(`/api/clusters?threshold=${tau}`);
+      document.getElementById("cluster-stats").textContent =
+        `${data.echo_clusters_count} multi-doc echo clusters · ${data.savable_tokens.toLocaleString()} redundant tokens savable`;
+
+      const cont = document.getElementById("clusters-container");
+      const multi = data.clusters.filter(c => c.size > 1);
+      if (!multi.length) {
+        cont.innerHTML = `<div class="subcard muted">No multi-document echo clusters at τ=${tau.toFixed(2)}. Lower the cosine threshold slider to inspect paraphrase clusters.</div>`;
+        return;
+      }
+      cont.innerHTML = multi.map(cl => `
+        <div class="subcard">
+          <div class="row between" style="margin-bottom:6px;">
+            <div>
+              <span class="pill pill-llm">CANONICAL ANCHOR</span>
+              <b style="margin-left:6px;">${escapeHtml(cl.anchor.title)}</b>
+              <span class="muted mono" style="font-size:11px; margin-left:6px;">(${cl.anchor.source_genre} · auth=${cl.anchor.authority_score})</span>
+            </div>
+            <span class="mono" style="color:var(--success); font-size:12px;">-${cl.redundant_tokens_savable} tok savable</span>
+          </div>
+          <div style="padding-left:14px; border-left:2px solid var(--border); display:flex; flex-direction:column; gap:5px;">
+            ${cl.derivatives.map(d => `
+              <div class="row between" style="font-size:12px;">
+                <div>
+                  <span class="pill pill-fallback">ECHO</span>
+                  <span style="margin-left:5px;">${escapeHtml(d.title)}</span>
+                </div>
+                <span class="mono muted">cos=${d.similarity_to_anchor} · Unique Delta: <b>${d.unique_delta_pct}%</b> · ${d.token_count} tok</span>
+              </div>
+            `).join("")}
+          </div>
+        </div>
+      `).join("");
+    }
+
+    function populateSurprisalSelect() {
+      const sel = document.getElementById("surprisal-select");
+      if (!corpusChunks.length) return;
+      const cur = sel.value || selectedChunkId || corpusChunks[0].chunk_id;
+      sel.innerHTML = corpusChunks.map(c =>
+        `<option value="${escapeHtml(c.chunk_id)}">${escapeHtml(c.chunk_id)} — ${escapeHtml(c.title.slice(0, 62))}</option>`
+      ).join("");
+      sel.value = cur;
+    }
+
+    async function loadSurprisal() {
+      const cid = document.getElementById("surprisal-select").value;
+      if (!cid) return;
+      const data = await api(`/api/chunk/${encodeURIComponent(cid)}/surprisal`);
+      document.getElementById("surprisal-badge-row").innerHTML =
+        `${modeBadgeHTML(data.computation_mode, data.fallback_reason)} <span class="pill mono">${escapeHtml(data.provider)}:${escapeHtml(data.model)}</span>`;
+      document.getElementById("surprisal-metrics").innerHTML = `
+        <span class="pill pill-info">Parametric Novelty: ${(data.parametric_novelty*100).toFixed(1)}%</span>
+        <span class="pill">LLM Mastery: ${(data.mastery_score*100).toFixed(1)}%</span>
+        <span class="pill">Info Density: ${(data.info_density*100).toFixed(1)}%</span>
+      `;
+      document.getElementById("surprisal-spans").innerHTML = (data.spans || []).map(sp => {
+        const cls = sp.label === "high_surprisal" ? "span-high" : (sp.label === "medium" ? "span-med" : "span-low");
+        return `<div class="span-chip ${cls}"><span class="mono muted">[${(sp.surprisal*100).toFixed(0)}%]</span> ${escapeHtml(sp.text)}</div>`;
+      }).join("");
+      document.getElementById("gist-meta").innerHTML = `
+        ${data.gist_mode ? modeBadgeHTML(data.gist_mode, data.fallback_reason) : '<span class="pill">Not yet consolidated</span>'}
+        ${data.gist_faithfulness != null ? `<span class="pill pill-llm">Faithfulness Gate: ${(data.gist_faithfulness*100).toFixed(1)}%</span>` : ''}
+      `;
+      document.getElementById("gist-preview").textContent = data.gist_text || "Run Metabolism to generate a structured Tier-1 Warm Gist card.";
+    }
+
+    async function loadPareto() {
+      const data = await api("/api/eval/pareto", {
+        method: "POST",
+        body: JSON.stringify(draftPolicy)
+      });
+      if (!data.golden_eval_available) {
+        document.getElementById("eval-scorecard").innerHTML = `<div class="muted">No golden_queries.json configured for this vault.</div>`;
+        return;
+      }
+      const m = data.current_eval.metrics;
+      document.getElementById("eval-scorecard").innerHTML = [
+        { lbl: "Value Density Uplift", val: `${m.value_density_uplift_pct >= 0 ? '+' : ''}${m.value_density_uplift_pct}%`, sub: `${m.value_density} vs ${m.naive_value_density} claims/1k tok`, ok: m.value_density_uplift_pct >= 0 },
+        { lbl: "Regret Rate (Target <5%)", val: `${(m.regret_rate*100).toFixed(1)}%`, sub: `${data.current_eval.regret_cases.length} / ${data.current_eval.query_count} queries`, ok: m.regret_rate <= 0.05 },
+        { lbl: "Temporal Accuracy (Target ≥95%)", val: `${(m.temporal_accuracy*100).toFixed(1)}%`, sub: `Stale Leakage: ${(m.stale_fact_leakage*100).toFixed(1)}%`, ok: m.temporal_accuracy >= 0.95 },
+        { lbl: "Echo Diversity & NMR", val: `${(m.echo_diversity*100).toFixed(0)}% / ${(m.noise_magnet_ratio*100).toFixed(0)}%`, sub: `Summary Div: ${(m.summary_echo_diversity*100).toFixed(0)}% · Gist Faith: ${(m.gist_faithfulness*100).toFixed(0)}%`, ok: m.echo_diversity >= 0.85 }
+      ].map(c => `
+        <div class="card" style="padding:10px;">
+          <div class="muted" style="font-size:11px;">${c.lbl}</div>
+          <div class="mono" style="font-size:16px; font-weight:700; color:${c.ok ? 'var(--success)' : 'var(--warning)'}; margin-top:2px;">${c.val}</div>
+          <div class="muted" style="font-size:11px;">${c.sub}</div>
+        </div>
+      `).join("");
+
+      const chips = document.getElementById("golden-chips");
+      chips.innerHTML = (data.golden_queries || []).slice(0, 6).map(g =>
+        `<button style="font-size:11px; padding:3px 7px;" onclick="setCompareQuery('${escapeHtml(g.query)}', '${g.task_mode}')">${g.query_id} (${g.task_mode})</button>`
+      ).join("");
+
+      // Plot Pareto Frontier SVG
+      const pts = data.pareto_points;
+      const svg = document.getElementById("pareto-svg");
+      const W = 680, H = 185, pL = 46, pR = 20, pT = 18, pB = 30;
+      const pw = W - pL - pR, ph = H - pT - pB;
+      const maxVD = Math.max(1.5, ...pts.map(p => p.value_density));
+      const xFor = pct => pL + ((100 - pct) / 85) * pw; // left=100% kept, right=15% kept
+      const linePath = (getter, maxY) => pts.map((p, i) =>
+        `${i === 0 ? 'M' : 'L'}${xFor(p.active_retention_pct).toFixed(1)},${(pT + (1 - Math.min(1, getter(p) / maxY)) * ph).toFixed(1)}`
+      ).join(" ");
+
+      let html = `
+        <rect x="${pL}" y="${pT}" width="${pw}" height="${ph}" fill="none" stroke="var(--border)"/>
+        <line x1="${pL}" y1="${pT+ph*0.5}" x2="${pL+pw}" y2="${pT+ph*0.5}" stroke="var(--border)" stroke-dasharray="3,3"/>
+        <text x="${pL-6}" y="${pT+4}" text-anchor="end" font-size="10" fill="var(--muted)">100%</text>
+        <text x="${pL-6}" y="${pT+ph*0.5+3}" text-anchor="end" font-size="10" fill="var(--muted)">50%</text>
+        <text x="${pL-6}" y="${H-pB}" text-anchor="end" font-size="10" fill="var(--muted)">0%</text>
+        <path d="${linePath(p => p.value_density, maxVD)}" fill="none" stroke="var(--primary)" stroke-width="2.4"/>
+        <path d="${linePath(p => p.temporal_accuracy, 1)}" fill="none" stroke="var(--success)" stroke-width="2"/>
+        <path d="${linePath(p => p.regret_rate, 1)}" fill="none" stroke="var(--danger)" stroke-width="2" stroke-dasharray="4,3"/>
+      `;
+      pts.forEach(p => {
+        const x = xFor(p.active_retention_pct);
+        html += `<text x="${x.toFixed(1)}" y="${H-10}" text-anchor="middle" font-size="10" fill="var(--muted)">${p.active_retention_pct}%</text>`;
+      });
+      html += `
+        <text x="${pL+8}" y="${pT+13}" font-size="11" fill="var(--primary)">— Value Density (norm)</text>
+        <text x="${pL+160}" y="${pT+13}" font-size="11" fill="var(--success)">— Temporal Accuracy</text>
+        <text x="${pL+300}" y="${pT+13}" font-size="11" fill="var(--danger)">--- Regret Rate</text>
+      `;
+      svg.innerHTML = html;
+    }
+
+    function setCompareQuery(q, mode) {
+      document.getElementById("compare-query").value = q;
+      selectTaskMode(mode);
+      runRetrievalCompare();
+    }
+
+    async function runRetrievalCompare() {
+      const q = document.getElementById("compare-query").value.trim();
+      if (!q) return;
+      const data = await api("/api/retrieve/compare", {
+        method: "POST",
+        body: JSON.stringify({ query: q, task_mode: currentTaskMode, top_k: 5, policy_override: draftPolicy })
+      });
+      const nIds = new Set(data.naive.items.map(i => i.chunk_id));
+      const pIds = new Set(data.policy.items.map(i => i.chunk_id));
+      document.getElementById("compare-meta").textContent =
+        `Fusion: ${data.policy.fusion_mode} · Naive=${data.naive.total_tokens} tok vs Policy=${data.policy.total_tokens} tok · Cold Fallback=${data.policy.used_cold_fallback}`;
+
+      const renderList = (items, isPolicy) => items.map((item, idx) => {
+        let badge = "Kept", bCls = "pill";
+        if (!isPolicy && !pIds.has(item.chunk_id)) { badge = item.is_canonical ? "Demoted" : "Echo Evicted"; bCls = "pill pill-fallback"; }
+        if (isPolicy && !nIds.has(item.chunk_id)) { badge = item.exploration_slot ? "Explore Slot" : "Promoted ↑"; bCls = "pill pill-llm"; }
+        return `
+          <div class="card" style="padding:9px;">
+            <div class="row between">
+              <span class="mono" style="font-weight:700; font-size:11px;">#${idx+1} ${escapeHtml(item.chunk_id)}</span>
+              <span class="${bCls}">${badge}</span>
+            </div>
+            <div style="font-weight:600; margin:3px 0;">${escapeHtml(item.title)}</div>
+            <div class="muted mono" style="font-size:11px;">
+              tier:${item.memory_tier} · rel:${item.relevance_score} · EVoI:${item.evoi_score} · ${item.effective_tokens} tok
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      document.getElementById("naive-results").innerHTML = renderList(data.naive.items, false);
+      document.getElementById("policy-results").innerHTML = renderList(data.policy.items, true);
+    }
+
+    async function loadSupersession() {
+      const data = await api("/api/supersession");
+      const cont = document.getElementById("supersession-list");
+      if (!data.edges.length) {
+        cont.innerHTML = `<div class="subcard muted">No supersession edges detected yet.</div>`;
+        return;
+      }
+      cont.innerHTML = data.edges.map(e => `
+        <div class="subcard row between">
+          <div style="min-width:260px; flex:1;">
+            <div class="row" style="margin-bottom:4px;">
+              <span class="pill ${e.verified ? 'pill-llm' : 'pill-heuristic'}">${e.verified ? 'VERIFIED' : 'CANDIDATE'}</span>
+              <span class="pill">${e.relation.toUpperCase()}</span>
+              <span class="mono muted" style="font-size:11px;">conf=${e.confidence}</span>
+            </div>
+            <div><b>${escapeHtml(e.source_title)}</b> <span class="muted">→ supersedes →</span> <span style="color:var(--warning);">${escapeHtml(e.target_title)}</span></div>
+            <div class="muted" style="font-size:11px; margin-top:3px;">${escapeHtml(e.rationale)}</div>
+          </div>
+          <button class="${e.verified ? '' : 'primary'}" onclick="toggleEdgeVerified('${escapeHtml(e.edge_id)}', ${!e.verified})">
+            ${e.verified ? 'Unverify' : 'Verify Edge'}
+          </button>
+        </div>
+      `).join("");
+    }
+
+    async function toggleEdgeVerified(edgeId, verified) {
+      await api("/api/supersession/verify", {
+        method: "POST",
+        body: JSON.stringify({ edge_id: edgeId, verified })
+      });
+      toast(verified ? "Verified supersession edge" : "Unverified supersession edge");
+      await loadSupersession();
+      await loadCorpus();
+    }
+
+    async function refreshPolicyDiff() {
+      if (!draftPolicy) return;
+      const data = await api("/api/policy/diff", {
+        method: "POST",
+        body: JSON.stringify({ candidate_policy: draftPolicy })
+      });
+      document.getElementById("yaml-diff-box").textContent = data.has_changes
+        ? data.unified_diff
+        : `# No unsaved changes vs config/rag_value_policy.yaml\n\n${data.candidate_yaml}`;
+    }
+
+    async function copyPolicyYaml() {
+      const data = await api("/api/policy/diff", {
+        method: "POST",
+        body: JSON.stringify({ candidate_policy: draftPolicy })
+      });
+      await navigator.clipboard.writeText(data.candidate_yaml);
+      toast("Copied live rag_value_policy.yaml to clipboard!");
+    }
+
+    async function saveCurrentPolicy() {
+      await api("/api/policy/save", {
+        method: "POST",
+        body: JSON.stringify({ candidate_policy: draftPolicy })
+      });
+      savedPolicy = structuredClone(draftPolicy);
+      toast("Saved rag_value_policy.yaml!");
+      refreshPolicyDiff();
+    }
+
+    async function runMetabolism(dryRun) {
+      const res = await api("/api/metabolism/run", {
+        method: "POST",
+        body: JSON.stringify({ dry_run: dryRun, stage_cold_for_approval: true, policy_override: draftPolicy })
+      });
+      const m = res.metabolism;
+      lastMetabolismRunId = m.run_id;
+      document.getElementById("metabolism-summary").innerHTML = `
+        <b>${dryRun ? "DRY-RUN" : "APPLIED"} (${m.run_id})</b>: ${m.transition_count} transitions ·
+        ${m.pending_approval_count} staged Cold/Tombstone awaiting approval · Avg Gist Faithfulness: <b>${(m.avg_gist_faithfulness*100).toFixed(1)}%</b>
+        ${!dryRun ? `<button class="danger" style="margin-left:8px; padding:2px 7px;" onclick="rollbackRun('${m.run_id}')">Rollback Run</button>` : ''}
+      `;
+      await loadStatus();
+      await loadCorpus();
+      await loadAuditQueue();
+      toast(dryRun ? "Dry-run simulation complete" : "Metabolism applied (Cold transitions staged)");
+    }
+
+    async function loadAuditQueue() {
+      const data = await api("/api/audit");
+      const box = document.getElementById("audit-queue");
+      if (!data.entries.length) {
+        box.innerHTML = `<div class="muted">No audit transitions recorded yet.</div>`;
+        return;
+      }
+      box.innerHTML = data.entries.slice(0, 12).map(e => `
+        <div class="card" style="padding:7px;">
+          <div class="row between">
+            <span class="mono" style="font-size:11px;"><b>${escapeHtml(e.chunk_id)}</b>: ${e.prev_tier} → ${e.new_tier}</span>
+            <div class="row" style="gap:4px;">
+              <span class="pill ${e.status === 'pending_approval' ? 'pill-heuristic' : 'pill-info'}">${e.status}</span>
+              ${e.status === 'pending_approval' ? `<button class="success" style="padding:2px 7px; font-size:11px;" onclick="approveAudit('${e.audit_id}')">Approve</button>` : ''}
+            </div>
+          </div>
+          <div class="muted" style="font-size:11px; margin-top:2px;">${escapeHtml(e.reason)}</div>
+        </div>
+      `).join("");
+    }
+
+    async function approveAudit(auditId) {
+      await api("/api/metabolism/approve", { method: "POST", body: JSON.stringify({ audit_id: auditId }) });
+      toast("Approved Cold/Tombstone transition");
+      await loadAuditQueue();
+      await loadCorpus();
+      await loadStatus();
+    }
+
+    async function rollbackRun(runId) {
+      const res = await api("/api/metabolism/rollback", { method: "POST", body: JSON.stringify({ run_id: runId }) });
+      toast(`Bit-identical rollback restored ${res.restored_count} chunks`);
+      await loadAuditQueue();
+      await loadCorpus();
+      await loadStatus();
+    }
+
+    async function loadSleepAndSkills() {
+      const data = await api("/api/sleep-dream");
+      const dCont = document.getElementById("sleep-digest-container");
+      const latest = data.digests[0];
+      if (!latest) {
+        dCont.innerHTML = `<div class="muted">No Sleep/Dream digest yet. Click "Run Sleep/Dream Cycle".</div>`;
+      } else {
+        dCont.innerHTML = `
+          <div class="row between">
+            <span class="mono muted" style="font-size:11px;">${latest.digest_id}</span>
+            ${modeBadgeHTML(latest.computation_mode, latest.fallback_reason)}
+          </div>
+          ${(latest.summary.dreams || []).map(dr => `
+            <div class="card" style="padding:9px;">
+              <div style="font-weight:700; margin-bottom:3px;">${escapeHtml(dr.title)}</div>
+              <div style="font-size:12px;"><b>Q:</b> ${escapeHtml(dr.synthesis_question)}</div>
+              <div class="muted" style="font-size:12px; margin-top:3px;"><b>Hypothesis:</b> ${escapeHtml(dr.hypothesis)}</div>
+            </div>
+          `).join("")}
+        `;
+      }
+
+      const sCont = document.getElementById("skills-container");
+      sCont.innerHTML = (data.skills || []).map(sk => `
+        <div class="card" style="padding:9px;">
+          <div class="row between" style="margin-bottom:4px;">
+            <b>${escapeHtml(sk.title)}</b>
+            <div class="row" style="gap:4px;">
+              ${modeBadgeHTML(sk.computation_mode, sk.fallback_reason)}
+              <span class="pill ${sk.status === 'promoted' ? 'pill-llm' : (sk.status === 'deprecated' ? 'pill-fallback' : 'pill-heuristic')}">${sk.status.toUpperCase()}</span>
+            </div>
+          </div>
+          <div class="muted" style="font-size:11px; margin-bottom:5px;">Trigger: ${escapeHtml(sk.trigger_pattern)}</div>
+          <pre style="white-space:pre-wrap; margin-bottom:6px;">${escapeHtml(sk.steps_markdown)}</pre>
+          <div class="row">
+            ${sk.status !== "promoted" ? `<button class="success" style="padding:3px 8px; font-size:11px;" onclick="setSkillStatus('${escapeHtml(sk.skill_id)}', 'promoted')">Promote Skill</button>` : ""}
+            ${sk.status !== "deprecated" ? `<button class="danger" style="padding:3px 8px; font-size:11px;" onclick="setSkillStatus('${escapeHtml(sk.skill_id)}', 'deprecated')">Deprecate</button>` : ""}
+          </div>
+        </div>
+      `).join("") || `<div class="muted">No procedural skill cards staged yet.</div>`;
+    }
+
+    async function triggerSleepDream() {
+      await api("/api/sleep-dream/run", { method: "POST" });
+      toast("Sleep/Dream consolidation & skill distillation complete");
+      await loadSleepAndSkills();
+      await loadStatus();
+    }
+
+    async function triggerReindex() {
+      toast("Re-indexing vault with active embedding provider...");
+      await api("/api/ingest", { method: "POST" });
+      await loadStatus();
+      await loadCorpus();
+      toast("Re-index complete!");
+    }
+
+    async function setSkillStatus(skillId, status) {
+      await api("/api/skills/status", { method: "POST", body: JSON.stringify({ skill_id: skillId, status }) });
+      toast(`Skill marked as ${status}`);
+      await loadSleepAndSkills();
+    }
+
+    async function init() {
+      await loadPolicy();
+      await loadStatus();
+      await loadCorpus();
+    }
+    init().catch(err => toast(`Error loading workbench: ${err.message}`));
+  </script>
+</body>
+</html>

@@ -1,0 +1,110 @@
+[
+  {
+    "query_id": "Q01",
+    "task_mode": "qa",
+    "query": "How does LLM Mastery-Score pruning reduce RAG corpus redundancy and what F1 improvement did Zero-RAG report?",
+    "critical_doc_ids": ["arxiv_2511_zero_rag_mastery_pruning"],
+    "expected_facts": ["41.2%", "+6.8%"],
+    "time_sensitive": false,
+    "stale_doc_ids": []
+  },
+  {
+    "query_id": "Q02",
+    "task_mode": "qa",
+    "query": "How does PathRAG prune redundant graph context and how much context token reduction does flow-based pruning achieve?",
+    "critical_doc_ids": ["arxiv_2603_pathrag_flow_pruning"],
+    "expected_facts": ["53.4%", "+9.1%"],
+    "time_sensitive": false,
+    "stale_doc_ids": []
+  },
+  {
+    "query_id": "Q03",
+    "task_mode": "qa",
+    "query": "Why do deterministic epistemic supersession edges outperform asking the LLM to track freshness, and what stale-fact leakage reduction was measured?",
+    "critical_doc_ids": ["arxiv_2606_deterministic_freshness_supersession"],
+    "expected_facts": ["28.4%", "2.1%"],
+    "time_sensitive": true,
+    "stale_doc_ids": ["arxiv_2104_early_dense_retrieval_benchmark", "deprecated_2023_chunk_size_heuristics", "hot_take_4k_context_rag_dead_2023"]
+  },
+  {
+    "query_id": "Q04",
+    "task_mode": "qa",
+    "query": "How does Memory as Metabolism structure 4-tier soft forgetting and what numeric faithfulness did Warm Gist cards maintain?",
+    "critical_doc_ids": ["arxiv_2604_memory_metabolism_gist"],
+    "expected_facts": ["96.4%", "Warm"],
+    "time_sensitive": true,
+    "stale_doc_ids": ["arxiv_2104_early_dense_retrieval_benchmark", "hot_take_4k_context_rag_dead_2023"]
+  },
+  {
+    "query_id": "Q05",
+    "task_mode": "qa",
+    "query": "How should Matryoshka embeddings and SQLite FTS5 BM25 be isolated when switching embedding providers?",
+    "critical_doc_ids": ["hybrid_fts5_mmr_production_lessons_2026"],
+    "expected_facts": ["RRF", "L2"],
+    "time_sensitive": true,
+    "stale_doc_ids": ["deprecated_2023_chunk_size_heuristics"]
+  },
+  {
+    "query_id": "Q06",
+    "task_mode": "qa",
+    "query": "Why does naive LRU cache eviction fail in research RAG knowledge bases?",
+    "critical_doc_ids": ["arxiv_2512_negative_results_naive_lru"],
+    "expected_facts": ["31.5%", "Sleeping"],
+    "time_sensitive": false,
+    "stale_doc_ids": []
+  },
+  {
+    "query_id": "Q07",
+    "task_mode": "research_summary",
+    "query": "Synthesize theoretical foundations for submodular diversity selection, ACT-R spaced activation decay, and EVoI token budgeting in agent memory.",
+    "critical_doc_ids": ["submodular_information_selection_2018", "actr_spaced_activation_memory_2016", "calibrated_evoi_decision_theory_2019"],
+    "expected_facts": ["submodular", "ACT-R", "EVoI"],
+    "time_sensitive": false,
+    "stale_doc_ids": []
+  },
+  {
+    "query_id": "Q08",
+    "task_mode": "research_summary",
+    "query": "Compare 2025-2026 agent memory evolution surveys, memory operation taxonomies, and contrastive procedural skill library distillation.",
+    "critical_doc_ids": ["arxiv_2505_rethinking_agent_memory_taxonomy", "arxiv_2602_agent_memory_evolution_survey", "arxiv_2607_skill_kd_procedural_agents"],
+    "expected_facts": ["3,283", "74.6%"],
+    "time_sensitive": false,
+    "stale_doc_ids": []
+  },
+  {
+    "query_id": "Q09",
+    "task_mode": "research_summary",
+    "query": "What empirical evidence compares curated secondary reviews versus unfiltered literature dumps and derivative blog echo clusters?",
+    "critical_doc_ids": ["arxiv_2510_guide_rag_curated_evidence", "postmortem_echo_blogs_corrupted_briefings_2026"],
+    "expected_facts": ["+14.3%", "canonical"],
+    "time_sensitive": false,
+    "stale_doc_ids": []
+  },
+  {
+    "query_id": "Q10",
+    "task_mode": "executive_briefing",
+    "query": "Executive briefing: why scaling raw RAG corpora increases stale-fact leakage and how tiered memory metabolism improves ROI in 2026.",
+    "critical_doc_ids": ["arxiv_2602_agent_memory_evolution_survey", "arxiv_2604_memory_metabolism_gist", "arxiv_2606_deterministic_freshness_supersession"],
+    "expected_facts": ["2.5x", "96.4%"],
+    "time_sensitive": true,
+    "stale_doc_ids": ["arxiv_2104_early_dense_retrieval_benchmark", "deprecated_2023_chunk_size_heuristics", "hot_take_4k_context_rag_dead_2023"]
+  },
+  {
+    "query_id": "Q11",
+    "task_mode": "executive_briefing",
+    "query": "Executive briefing: mitigating echo-chamber distortion from derivative AI blog posts in strategic briefings.",
+    "critical_doc_ids": ["postmortem_echo_blogs_corrupted_briefings_2026", "arxiv_2510_guide_rag_curated_evidence"],
+    "expected_facts": ["19", "+14.3%"],
+    "time_sensitive": true,
+    "stale_doc_ids": ["hot_take_4k_context_rag_dead_2023"]
+  },
+  {
+    "query_id": "Q12",
+    "task_mode": "executive_briefing",
+    "query": "Executive briefing: how sleep-time compute and procedural skill libraries turn static RAG stores into continuously learning agents.",
+    "critical_doc_ids": ["arxiv_2607_skill_kd_procedural_agents", "arxiv_2602_agent_memory_evolution_survey"],
+    "expected_facts": ["74.6%", "10.2%"],
+    "time_sensitive": true,
+    "stale_doc_ids": ["arxiv_2104_early_dense_retrieval_benchmark"]
+  }
+]
