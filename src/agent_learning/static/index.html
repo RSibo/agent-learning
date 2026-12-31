@@ -128,6 +128,69 @@
       border: 1px solid var(--primary); color: var(--text); padding: 9px 14px;
       border-radius: 10px; font-size: 12px; display: none; z-index: 999; box-shadow: 0 10px 25px rgba(0,0,0,0.35);
     }
+    .surprise-metric-card {
+      position: relative;
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 10px;
+      transition: border-color 0.15s ease;
+    }
+    .surprise-metric-card:hover { border-color: var(--primary); }
+    .surprise-metric-trigger {
+      display: inline-flex; align-items: center; gap: 5px;
+      background: transparent; border: none; padding: 0; color: var(--text);
+      font-size: 12px; font-weight: 600; cursor: help;
+    }
+    .surprise-metric-trigger:hover { border-color: transparent; color: var(--primary); }
+    .surprise-info-badge {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 15px; height: 15px; border-radius: 999px;
+      background: var(--surface-2); border: 1px solid var(--border);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; font-weight: 700;
+    }
+    .surprise-popover {
+      display: none;
+      position: absolute;
+      top: calc(100% + 8px);
+      left: 0;
+      width: min(340px, 90vw);
+      background: var(--surface);
+      border: 1px solid var(--primary);
+      border-radius: 10px;
+      padding: 11px 12px;
+      z-index: 60;
+      pointer-events: none;
+      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.42);
+      font-size: 12px;
+      line-height: 1.48;
+      color: var(--text);
+    }
+    .surprise-popover.align-center { left: 50%; transform: translateX(-50%); }
+    .surprise-popover.align-right { left: auto; right: 0; }
+    @media (max-width: 720px) {
+      .surprise-popover, .surprise-popover.align-center, .surprise-popover.align-right {
+        left: 0; right: 0; transform: none; width: 100%;
+      }
+    }
+    @media (hover: hover) {
+      .surprise-metric-card:hover:not(:has(input:active)) .surprise-popover,
+      .surprise-metric-card:focus-within:not(:has(input:focus)) .surprise-popover {
+        display: block;
+      }
+    }
+    .surprise-metric-card.tip-open .surprise-popover {
+      display: block;
+      pointer-events: auto;
+    }
+    .surprise-popover-close { display: none; padding: 1px 6px; font-size: 11px; }
+    .surprise-metric-card.tip-open .surprise-popover-close { display: inline-flex; }
+    .surprise-formula-box {
+      background: var(--code-bg); border: 1px solid var(--border);
+      border-radius: 7px; padding: 7px 9px; margin: 7px 0;
+    }
+    .surprise-formula-box ul { margin: 5px 0 0 16px; padding: 0; color: var(--muted); }
+    .surprise-formula-box li { margin-bottom: 3px; }
   </style>
 </head>
 <body>
@@ -283,7 +346,8 @@
           <button id="tabbtn-surprisal" onclick="openTab('surprisal')">5. Mastery &amp; Density</button>
           <button id="tabbtn-pareto" onclick="openTab('pareto')">6. Counterfactual Lab</button>
           <button id="tabbtn-supersession" onclick="openTab('supersession')">7. Drift Radar</button>
-          <button id="tabbtn-policy" onclick="openTab('policy')">8. Policy, Sleep/Dream &amp; Skills</button>
+          <button id="tabbtn-surprise" onclick="openTab('surprise')">8. Corpus Surprise</button>
+          <button id="tabbtn-policy" onclick="openTab('policy')">9. Policy, Sleep/Dream &amp; Skills</button>
         </div>
 
         <!-- TAB 3: 2D Value Landscape Quadrant Explorer -->
@@ -436,6 +500,167 @@
             </div>
           </div>
         </section>
+
+        <!-- TAB 8: Corpus Surprise (Information-Theoretic Uniqueness vs. Existing KB) -->
+        <section id="tab-surprise" class="tab-panel">
+          <!-- Concept & Formula Strip -->
+          <div class="subcard" style="margin-bottom:10px;">
+            <div class="row between" style="margin-bottom:6px;">
+              <div>
+                <h2 style="margin:0;">Corpus-Relative Information Surprise</h2>
+                <div class="muted" style="font-size:12px;">
+                  Measures how unique and informative a chunk or incoming article is <b>compared to your existing KB</b>—combining Vector Semantic Distance (<span class="mono">1 - max cos</span>), Shannon Excess Surprisal / KL-Divergence (<span class="mono">bits/tok</span>), and Net-New Claim Uniqueness.
+                </div>
+              </div>
+              <div id="surprise-summary-pills" class="row"></div>
+            </div>
+            <div class="muted" style="font-size:11.5px; margin-bottom:7px;">
+              Hover any measurement card (or click <span class="surprise-info-badge" style="color:var(--text);">i</span>) for intuition &amp; calculation overview.
+            </div>
+            <div class="grid-4" style="grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); margin-top:4px;">
+              <div id="sw-card-sem" class="surprise-metric-card">
+                <div class="row between" style="margin-bottom:4px;">
+                  <button type="button" class="surprise-metric-trigger" onclick="toggleSurpriseMetricTip('sem', event)" aria-describedby="sw-pop-sem">
+                    <span style="border-bottom:1px dotted var(--muted);">1. Semantic Distance</span>
+                    <span class="surprise-info-badge" style="color:var(--primary);">i</span>
+                  </button>
+                  <span id="lbl-sw-sem" class="mono" style="color:var(--primary); font-weight:600;">0.40</span>
+                </div>
+                <input id="sw-sem" type="range" min="0" max="1" step="0.05" value="0.40" oninput="loadCorpusSurprise()" />
+                <div class="muted mono" style="font-size:11px;">1 - max_cos(c, D)</div>
+                <div id="sw-pop-sem" role="tooltip" class="surprise-popover" style="border-color:var(--primary);">
+                  <div class="row between" style="margin-bottom:6px;">
+                    <strong style="color:var(--primary);">1. Semantic Vector Distance</strong>
+                    <button type="button" class="surprise-popover-close" onclick="closeAllSurpriseMetricTips(event)">✕</button>
+                  </div>
+                  <div><strong>Intuition:</strong> <span class="muted">Measures how far this chunk sits in embedding space from the closest note already in your KB. High score = new topic neighborhood; low score = paraphrase or recap of an existing doc.</span></div>
+                  <div class="surprise-formula-box">
+                    <div style="font-weight:600;">Calculation Overview</div>
+                    <div class="mono" style="color:var(--primary); margin-top:2px;">S_sem = 1 − (0.80·nn_eff + 0.20·kNN3)</div>
+                    <ul>
+                      <li>Compares vectors strictly inside one <span class="mono">(provider, model, dims)</span> space against peer docs.</li>
+                      <li>Uses containment-aware overlap (<span class="mono">0.25·cos + 0.75·contain</span> when <span class="mono">cos ≥ 0.42</span>) so short recaps can't hide behind length differences.</li>
+                      <li>Excludes a canonical paper's own later recap blogs from penalizing the original source.</li>
+                    </ul>
+                  </div>
+                  <div class="muted"><strong>Typical range:</strong> New paper ~84–87% · Recap echo ~24–36%.</div>
+                </div>
+              </div>
+
+              <div id="sw-card-lex" class="surprise-metric-card">
+                <div class="row between" style="margin-bottom:4px;">
+                  <button type="button" class="surprise-metric-trigger" onclick="toggleSurpriseMetricTip('lex', event)" aria-describedby="sw-pop-lex">
+                    <span style="border-bottom:1px dotted var(--muted);">2. Shannon Bits (KL)</span>
+                    <span class="surprise-info-badge" style="color:var(--purple);">i</span>
+                  </button>
+                  <span id="lbl-sw-lex" class="mono" style="color:var(--purple); font-weight:600;">0.30</span>
+                </div>
+                <input id="sw-lex" type="range" min="0" max="1" step="0.05" value="0.30" style="accent-color:var(--purple);" oninput="loadCorpusSurprise()" />
+                <div class="muted mono" style="font-size:11px;">H(c||D) - H(D) + OOV</div>
+                <div id="sw-pop-lex" role="tooltip" class="surprise-popover align-center" style="border-color:var(--purple);">
+                  <div class="row between" style="margin-bottom:6px;">
+                    <strong style="color:var(--purple);">2. Shannon Excess Surprisal (Bits)</strong>
+                    <button type="button" class="surprise-popover-close" onclick="closeAllSurpriseMetricTips(event)">✕</button>
+                  </div>
+                  <div><strong>Intuition:</strong> <span class="muted">Measures how many <i>extra bits of information</i> it takes to encode this note using your existing KB's word distribution. Unseen concepts carry high surprisal (<span class="mono">-log₂ P</span>); recycled buzzwords add near-zero bits.</span></div>
+                  <div class="surprise-formula-box">
+                    <div style="font-weight:600;">Calculation Overview</div>
+                    <div class="mono" style="color:var(--purple); margin-top:2px;">Excess = H(c||D) − H(D)</div>
+                    <div class="mono muted">S_lex = 0.55·norm(Excess) + 0.45·OOV</div>
+                    <ul>
+                      <li>Builds a leave-one-out Dirichlet-smoothed prior <span class="mono">P_D(w) = (cnt + 0.5)/(N + 0.5|V|)</span>.</li>
+                      <li>Subtracts baseline corpus entropy <span class="mono">H(D)</span> so scores stay length-invariant (raw KL inflates on short texts).</li>
+                      <li>Blends excess bits/token with the unseen Out-of-Vocabulary (<span class="mono">OOV</span>) term ratio.</li>
+                    </ul>
+                  </div>
+                  <div class="muted"><strong>Typical range:</strong> <span class="mono">+1.5 to +2.0b</span> (new concepts) · <span class="mono">≤ 0.1b</span> (recap).</div>
+                </div>
+              </div>
+
+              <div id="sw-card-claim" class="surprise-metric-card">
+                <div class="row between" style="margin-bottom:4px;">
+                  <button type="button" class="surprise-metric-trigger" onclick="toggleSurpriseMetricTip('claim', event)" aria-describedby="sw-pop-claim">
+                    <span style="border-bottom:1px dotted var(--muted);">3. Net-New Claims</span>
+                    <span class="surprise-info-badge" style="color:var(--success);">i</span>
+                  </button>
+                  <span id="lbl-sw-claim" class="mono" style="color:var(--success); font-weight:600;">0.30</span>
+                </div>
+                <input id="sw-claim" type="range" min="0" max="1" step="0.05" value="0.30" style="accent-color:var(--success);" oninput="loadCorpusSurprise()" />
+                <div class="muted mono" style="font-size:11px;">|Facts(c) \ Prior|</div>
+                <div id="sw-pop-claim" role="tooltip" class="surprise-popover align-right" style="border-color:var(--success);">
+                  <div class="row between" style="margin-bottom:6px;">
+                    <strong style="color:var(--success);">3. Net-New Claim &amp; Metric Delta</strong>
+                    <button type="button" class="surprise-popover-close" onclick="closeAllSurpriseMetricTips(event)">✕</button>
+                  </div>
+                  <div><strong>Intuition:</strong> <span class="muted">Checks whether an article introduces <i>genuinely new empirical results, benchmarks, or claims</i>—or just re-quotes numbers already captured from an earlier or higher-authority paper.</span></div>
+                  <div class="surprise-formula-box">
+                    <div style="font-weight:600;">Calculation Overview</div>
+                    <div class="mono" style="color:var(--success); margin-top:2px;">S_clm = |Claims(c) \ Prior| / |Claims(c)|</div>
+                    <ul>
+                      <li>Extracts claim signatures and normalized quantitative metrics (<span class="mono">%</span>, <span class="mono">x</span>, <span class="mono">ms</span>, token counts, thresholds).</li>
+                      <li>Compares strictly against earlier-published or higher-authority peer docs (<span class="mono">Prior</span>).</li>
+                      <li>Applies a <span class="mono">0.20×</span> damping penalty when a non-canonical note echoes only already-known numbers with zero new metrics.</li>
+                    </ul>
+                  </div>
+                  <div class="muted"><strong>Typical range:</strong> New empirical numbers ~95–100% · Repeated stats ~5–18%.</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Live "Test Incoming Article" Admission Sandbox -->
+          <div class="subcard" style="margin-bottom:10px; border-color:var(--primary);">
+            <div class="row between" style="margin-bottom:8px;">
+              <h3 style="margin:0; color:var(--primary);">Live Incoming Article Surprise Sandbox (Read-Only Admission Test)</h3>
+              <div class="row" style="gap:5px;">
+                <button style="font-size:11px; padding:3px 8px;" onclick="fillSurprisePreset('novel')">Preset: Novel SAE Paper</button>
+                <button style="font-size:11px; padding:3px 8px;" onclick="fillSurprisePreset('echo')">Preset: Zero-RAG Recap Echo</button>
+                <button style="font-size:11px; padding:3px 8px;" onclick="fillSurprisePreset('delta')">Preset: New Benchmark Delta</button>
+              </div>
+            </div>
+            <div style="display:flex; flex-direction:column; gap:6px; margin-bottom:8px;">
+              <input id="cand-title" type="text" placeholder="Candidate article title..." style="width:100%;" />
+              <textarea id="cand-text" rows="3" placeholder="Paste an abstract, blog excerpt, or research note to calculate its exact bits of surprise against your existing corpus..."
+                style="width:100%; background:var(--code-bg); color:var(--text); border:1px solid var(--border); border-radius:8px; padding:8px; font-family:inherit; font-size:12px;"></textarea>
+              <div class="row between">
+                <span class="muted" style="font-size:11px;">Computes surprise strictly read-only without mutating your vault or sidecar index.</span>
+                <button class="primary" onclick="runCandidateSurprise()">Calculate Data Surprise</button>
+              </div>
+            </div>
+            <div id="cand-result"></div>
+          </div>
+
+          <!-- Chronological Arrival-Order Surprise SVG -->
+          <div class="subcard" style="margin-bottom:10px;">
+            <div class="row between" style="margin-bottom:6px;">
+              <h3 style="margin:0;">Chronological Arrival-Order Surprise (Bayesian Novelty as KB Grows)</h3>
+              <span class="muted" style="font-size:11px;">Each doc scored strictly against earlier publications</span>
+            </div>
+            <svg id="arrival-svg" viewBox="0 0 680 165" style="width:100%; max-height:175px;"></svg>
+          </div>
+
+          <!-- Leaderboard + Selected Chunk Shannon Bits Breakdown -->
+          <div class="grid-2" style="grid-template-columns: 1.35fr 1fr;">
+            <div class="subcard" style="overflow-x:auto;">
+              <h3>Corpus Surprise Leaderboard (Click Row to Inspect Bits)</h3>
+              <table>
+                <thead>
+                  <tr>
+                    <th>Document</th>
+                    <th>Surprise</th>
+                    <th>Excess Bits</th>
+                    <th>Overlap</th>
+                    <th>Verdict</th>
+                  </tr>
+                </thead>
+                <tbody id="surprise-tbody"></tbody>
+              </table>
+            </div>
+            <div id="surprise-inspector" class="subcard">
+              <div class="muted">Click any document in the Surprise Leaderboard to inspect its token-level Shannon surprisal bits, novel vs. repeated metrics, and closest existing neighbor.</div>
+            </div>
+          </div>
+        </section>
       </main>
     </div>
   </div>
@@ -503,6 +728,7 @@
       if (tabName === "surprisal") loadSurprisal();
       if (tabName === "pareto") { loadPareto(); runRetrievalCompare(); }
       if (tabName === "supersession") loadSupersession();
+      if (tabName === "surprise") loadCorpusSurprise();
       if (tabName === "policy") { refreshPolicyDiff(); loadAuditQueue(); loadSleepAndSkills(); }
     }
 
@@ -1201,6 +1427,259 @@
       toast(`Skill marked as ${status}`);
       await loadSleepAndSkills();
     }
+
+    let surpriseProfile = null;
+    let selectedSurpriseId = null;
+
+    const SURPRISE_PRESETS = {
+      novel: {
+        title: "Sparse Autoencoder Feature Steering in Reasoning Models (2026)",
+        text: "Mechanistic interpretability via monosemantic sparse autoencoders (SAEs) with 131,072 latents isolates causal steering circuits that reduce sycophancy by 47.3% on TruthfulQA while preserving 94.8% accuracy on GSM8K."
+      },
+      echo: {
+        title: "Yet Another Zero-RAG Mastery Pruning Summary Blog",
+        text: "External RAG corpora store millions of tokens of textbook explanations that modern large language models already encode in parametric weights. Zero-RAG introduces a Mastery-Score >= 0.85 probe achieving 41.2% active index reduction and +6.8% F1 gain on multi-hop QA benchmarks."
+      },
+      delta: {
+        title: "Field Benchmark: Adding Hybrid BM25 + Warm Gists to Medical Triage Agents",
+        text: "Applying four-tier memory metabolism and SQLite FTS5 BM25 on 85,000 clinical triage notes cut median retrieval latency from 420ms to 68ms while reducing dosage hallucination rates by 61.5% across 1,200 clinician-audited cases."
+      }
+    };
+
+    function verdictBadge(v) {
+      if (!v) return "";
+      const cls = v.code === "admit_hot" ? "pill-llm" : (v.code === "redundant_echo" ? "pill-fallback" : "pill-heuristic");
+      const short = v.code === "admit_hot" ? "ADMIT HOT" : (v.code === "redundant_echo" ? "REDUNDANT ECHO" : "WARM GIST");
+      return `<span class="pill ${cls}">${short}</span>`;
+    }
+
+    function fillSurprisePreset(key) {
+      const p = SURPRISE_PRESETS[key];
+      if (!p) return;
+      document.getElementById("cand-title").value = p.title;
+      document.getElementById("cand-text").value = p.text;
+      runCandidateSurprise();
+    }
+
+    async function loadCorpusSurprise() {
+      const ws = parseFloat(document.getElementById("sw-sem").value);
+      const wl = parseFloat(document.getElementById("sw-lex").value);
+      const wc = parseFloat(document.getElementById("sw-claim").value);
+      const sum = ws + wl + wc || 1;
+      document.getElementById("lbl-sw-sem").textContent = (ws / sum).toFixed(2);
+      document.getElementById("lbl-sw-lex").textContent = (wl / sum).toFixed(2);
+      document.getElementById("lbl-sw-claim").textContent = (wc / sum).toFixed(2);
+
+      surpriseProfile = await api(`/api/surprise?w_semantic=${ws}&w_lexical=${wl}&w_claim=${wc}`);
+      const s = surpriseProfile.summary;
+      document.getElementById("surprise-summary-pills").innerHTML = `
+        <span class="pill pill-info">Avg Surprise: ${(s.avg_surprise * 100).toFixed(0)}%</span>
+        <span class="pill pill-llm">${s.high_surprise_count} High Gain</span>
+        <span class="pill pill-fallback">${s.redundant_count} Redundant</span>
+        <span class="pill mono">Vocab: ${s.vocab_size}</span>
+      `;
+      if (!selectedSurpriseId && surpriseProfile.items.length) {
+        selectedSurpriseId = surpriseProfile.items[0].chunk_id;
+      }
+      renderArrivalSVG(surpriseProfile.arrival_timeline);
+      renderSurpriseLeaderboard();
+      renderSurpriseInspector();
+
+      if (!document.getElementById("cand-title").value) {
+        fillSurprisePreset("novel");
+      }
+    }
+
+    function renderArrivalSVG(timeline) {
+      const svg = document.getElementById("arrival-svg");
+      if (!timeline || !timeline.length) return;
+      const W = 680, H = 165, pL = 42, pR = 16, pT = 18, pB = 28;
+      const pw = W - pL - pR, ph = H - pT - pB;
+      const n = timeline.length;
+      const barW = Math.max(8, (pw / n) - 5);
+
+      let html = `
+        <line x1="${pL}" y1="${pT}" x2="${pL}" y2="${H-pB}" stroke="var(--border)"/>
+        <line x1="${pL}" y1="${H-pB}" x2="${W-pR}" y2="${H-pB}" stroke="var(--border)"/>
+        <line x1="${pL}" y1="${pT+ph*0.38}" x2="${W-pR}" y2="${pT+ph*0.38}" stroke="var(--success)" stroke-dasharray="3,3" opacity="0.6"/>
+        <line x1="${pL}" y1="${pT+ph*0.62}" x2="${W-pR}" y2="${pT+ph*0.62}" stroke="var(--danger)" stroke-dasharray="3,3" opacity="0.6"/>
+        <text x="${pL-5}" y="${pT+4}" text-anchor="end" font-size="10" fill="var(--muted)">100%</text>
+        <text x="${pL-5}" y="${pT+ph*0.5+3}" text-anchor="end" font-size="10" fill="var(--muted)">50%</text>
+        <text x="${pL-5}" y="${H-pB}" text-anchor="end" font-size="10" fill="var(--muted)">0%</text>
+        <text x="${pL+6}" y="${pT+11}" font-size="10" fill="var(--muted)">Chronological Arrival Order (Oldest → Newest) · Red = Derivative Echo Drop</text>
+      `;
+
+      timeline.forEach((pt, i) => {
+        const x = pL + 4 + i * (pw / n);
+        const h = Math.max(4, pt.arrival_surprise * ph);
+        const y = pT + ph - h;
+        const col = !pt.is_canonical ? "var(--danger)" : (pt.arrival_surprise >= 0.62 ? "var(--success)" : "var(--warning)");
+        const isSel = pt.chunk_id === selectedSurpriseId;
+        html += `
+          <g style="cursor:pointer;" onclick="selectSurpriseChunk('${escapeHtml(pt.chunk_id)}')">
+            <rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${h.toFixed(1)}" rx="3"
+                  fill="${col}" fill-opacity="${isSel ? '1' : '0.78'}" stroke="${isSel ? 'var(--text)' : 'none'}" stroke-width="1.5">
+              <title>#${pt.order} ${escapeHtml(pt.title)} — Arrival Surprise ${(pt.arrival_surprise*100).toFixed(0)}% (prior overlap ${(pt.max_prior_similarity*100).toFixed(0)}%)</title>
+            </rect>
+            ${i % 3 === 0 ? `<text x="${(x + barW/2).toFixed(1)}" y="${H-8}" text-anchor="middle" font-size="10" fill="var(--muted)">#${pt.order}</text>` : ''}
+          </g>
+        `;
+      });
+      svg.innerHTML = html;
+    }
+
+    function selectSurpriseChunk(cid) {
+      selectedSurpriseId = cid;
+      renderArrivalSVG(surpriseProfile.arrival_timeline);
+      renderSurpriseLeaderboard();
+      renderSurpriseInspector();
+    }
+
+    function renderSurpriseLeaderboard() {
+      const tbody = document.getElementById("surprise-tbody");
+      tbody.innerHTML = (surpriseProfile?.items || []).map(item => `
+        <tr class="clickable" onclick="selectSurpriseChunk('${escapeHtml(item.chunk_id)}')" style="${item.chunk_id === selectedSurpriseId ? 'background:var(--surface);' : ''}">
+          <td>
+            <div style="font-weight:600;">${escapeHtml(item.title)}</div>
+            <div class="muted mono" style="font-size:11px;">${item.source_genre.replace(/_/g, " ")} · KL ${item.kl_divergence_bits}b · ${item.bits_per_100_tokens} b/100t</div>
+          </td>
+          <td class="mono"><b>${(item.composite_surprise * 100).toFixed(0)}%</b></td>
+          <td class="mono" style="color:${item.excess_surprisal_bits >= 0.5 ? 'var(--success)' : (item.excess_surprisal_bits <= 0 ? 'var(--danger)' : 'var(--muted)')};">
+            ${item.excess_surprisal_bits >= 0 ? '+' : ''}${item.excess_surprisal_bits.toFixed(2)}b
+          </td>
+          <td class="mono">${(item.nearest_neighbor.effective_overlap * 100).toFixed(0)}%</td>
+          <td>${verdictBadge(item.admission_verdict)}</td>
+        </tr>
+      `).join("");
+    }
+
+    function renderSurpriseInspector() {
+      const box = document.getElementById("surprise-inspector");
+      const item = (surpriseProfile?.items || []).find(x => x.chunk_id === selectedSurpriseId);
+      if (!item) return;
+
+      const bar = (lbl, val, col) => `
+        <div style="margin-bottom:6px;">
+          <div class="row between" style="font-size:11px;">
+            <span class="muted">${lbl}</span>
+            <span class="mono"><b>${(val * 100).toFixed(0)}%</b></span>
+          </div>
+          <div class="bar-track" style="margin-top:3px;"><div style="width:${Math.round(val*100)}%; background:${col};"></div></div>
+        </div>
+      `;
+
+      box.innerHTML = `
+        <div class="row between" style="margin-bottom:6px;">
+          <span class="mono" style="font-size:11px; font-weight:700;">${escapeHtml(item.chunk_id)}</span>
+          ${verdictBadge(item.admission_verdict)}
+        </div>
+        <div style="font-weight:700; margin-bottom:8px;">${escapeHtml(item.title)}</div>
+        ${bar("Vector Semantic Surprise (1 - NN overlap)", item.semantic_surprise, "var(--primary)")}
+        ${bar("Shannon Lexical Surprise (Excess Bits + OOV)", item.lexical_surprise, "var(--purple)")}
+        ${bar("Net-New Claim & Metric Uniqueness", item.claim_uniqueness, "var(--success)")}
+        <div class="card" style="padding:8px; margin:8px 0; font-size:11.5px;">
+          <div><b>Closest Existing Doc:</b> ${escapeHtml(item.nearest_neighbor.title || "None")}</div>
+          <div class="mono muted" style="margin-top:3px;">
+            cos=${item.nearest_neighbor.cosine_similarity} · overlap=${item.nearest_neighbor.effective_overlap} ·
+            H(c||D)=${item.cross_entropy_bits} bits · D_KL=${item.kl_divergence_bits} bits
+          </div>
+        </div>
+        <div style="margin-bottom:8px;">
+          <h3>Most Surprising Terms (-log₂ P_corpus bits)</h3>
+          <div class="row" style="gap:5px;">
+            ${item.top_surprising_terms.map(t => `<span class="pill pill-llm mono">${escapeHtml(t.term)} (${t.surprisal_bits}b · df:${t.corpus_doc_freq})</span>`).join("")}
+          </div>
+        </div>
+        <div style="margin-bottom:8px;">
+          <h3>Most Expected / Common Corpus Terms</h3>
+          <div class="row" style="gap:5px;">
+            ${item.top_expected_terms.map(t => `<span class="pill mono">${escapeHtml(t.term)} (${t.surprisal_bits}b · ${t.corpus_doc_pct}%)</span>`).join("")}
+          </div>
+        </div>
+        <div>
+          <h3>Net-New vs. Already-Known Metrics</h3>
+          <div class="row" style="gap:5px;">
+            ${item.novel_metrics.map(m => `<span class="pill pill-info mono">+ ${escapeHtml(m)}</span>`).join("")}
+            ${item.redundant_metrics.map(m => `<span class="pill pill-fallback mono">dup: ${escapeHtml(m)}</span>`).join("")}
+            ${(!item.novel_metrics.length && !item.redundant_metrics.length) ? '<span class="muted" style="font-size:11px;">Qualitative note (no numeric metrics)</span>' : ''}
+          </div>
+        </div>
+      `;
+    }
+
+    async function runCandidateSurprise() {
+      const title = document.getElementById("cand-title").value.trim();
+      const text = document.getElementById("cand-text").value.trim();
+      if (title.length < 2 || text.length < 10) {
+        toast("Enter a title and at least a short paragraph to score.");
+        return;
+      }
+      const ws = parseFloat(document.getElementById("sw-sem").value);
+      const wl = parseFloat(document.getElementById("sw-lex").value);
+      const wc = parseFloat(document.getElementById("sw-claim").value);
+
+      const res = await api("/api/surprise/candidate", {
+        method: "POST",
+        body: JSON.stringify({ title, text, w_semantic: ws, w_lexical: wl, w_claim: wc })
+      });
+      const c = res.candidate;
+      const topNb = c.top_neighbors[0];
+      document.getElementById("cand-result").innerHTML = `
+        <div class="card" style="padding:10px; border-color:${c.admission_verdict.code === 'admit_hot' ? 'var(--success)' : (c.admission_verdict.code === 'redundant_echo' ? 'var(--danger)' : 'var(--warning)')};">
+          <div class="row between" style="margin-bottom:6px;">
+            <div class="row">
+              <span class="mono" style="font-size:18px; font-weight:700;">Surprise: ${(c.composite_surprise * 100).toFixed(1)}%</span>
+              ${verdictBadge(c.admission_verdict)}
+              ${modeBadgeHTML(c.computation_mode, c.fallback_reason)}
+            </div>
+            <span class="mono muted" style="font-size:11px;">
+              Excess: ${c.excess_surprisal_bits >= 0 ? '+' : ''}${c.excess_surprisal_bits}b/tok · Unseen terms: ${(c.unseen_term_ratio*100).toFixed(0)}%
+            </span>
+          </div>
+          <div class="muted" style="font-size:12px; margin-bottom:6px;">
+            <b>Verdict:</b> ${escapeHtml(c.admission_verdict.label)} ·
+            <b>Closest Existing Doc:</b> ${topNb ? `${escapeHtml(topNb.title)} (overlap ${(topNb.effective_overlap*100).toFixed(0)}%)` : 'None'}
+          </div>
+          <div class="row" style="gap:6px; margin-bottom:6px;">
+            <span class="pill">Semantic Dist: ${(c.semantic_surprise*100).toFixed(0)}%</span>
+            <span class="pill">Shannon Lexical: ${(c.lexical_surprise*100).toFixed(0)}%</span>
+            <span class="pill">Net-New Claims: ${(c.claim_uniqueness*100).toFixed(0)}%</span>
+            <span class="pill mono">D_KL: ${c.kl_divergence_bits} bits</span>
+          </div>
+          <div class="row" style="gap:5px;">
+            <span class="muted" style="font-size:11px;">Top Surprising Terms:</span>
+            ${c.top_surprising_terms.slice(0, 6).map(t => `<span class="pill pill-llm mono">${escapeHtml(t.term)} (${t.surprisal_bits}b)</span>`).join("")}
+            ${c.redundant_metrics.map(m => `<span class="pill pill-fallback mono">already in KB: ${escapeHtml(m)}</span>`).join("")}
+          </div>
+        </div>
+      `;
+    }
+
+    function closeAllSurpriseMetricTips(ev) {
+      if (ev) ev.stopPropagation();
+      ["sem", "lex", "claim"].forEach(k => {
+        const el = document.getElementById(`sw-card-${k}`);
+        if (el) el.classList.remove("tip-open");
+      });
+    }
+
+    function toggleSurpriseMetricTip(key, ev) {
+      if (ev) ev.stopPropagation();
+      const target = document.getElementById(`sw-card-${key}`);
+      if (!target) return;
+      const willOpen = !target.classList.contains("tip-open");
+      closeAllSurpriseMetricTips();
+      if (willOpen) target.classList.add("tip-open");
+    }
+
+    document.addEventListener("click", (ev) => {
+      if (!ev.target || !ev.target.closest || !ev.target.closest(".surprise-metric-card")) {
+        closeAllSurpriseMetricTips();
+      }
+    });
+    document.addEventListener("keydown", (ev) => {
+      if (ev.key === "Escape") closeAllSurpriseMetricTips();
+    });
 
     async function init() {
       await loadPolicy();
