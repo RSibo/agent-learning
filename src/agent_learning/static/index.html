@@ -283,7 +283,8 @@
           <button id="tabbtn-surprisal" onclick="openTab('surprisal')">5. Mastery &amp; Density</button>
           <button id="tabbtn-pareto" onclick="openTab('pareto')">6. Counterfactual Lab</button>
           <button id="tabbtn-supersession" onclick="openTab('supersession')">7. Drift Radar</button>
-          <button id="tabbtn-policy" onclick="openTab('policy')">8. Policy, Sleep/Dream &amp; Skills</button>
+          <button id="tabbtn-surprise" onclick="openTab('surprise')">8. Corpus Surprise</button>
+          <button id="tabbtn-policy" onclick="openTab('policy')">9. Policy, Sleep/Dream &amp; Skills</button>
         </div>
 
         <!-- TAB 3: 2D Value Landscape Quadrant Explorer -->
@@ -436,6 +437,95 @@
             </div>
           </div>
         </section>
+
+        <!-- TAB 8: Corpus Surprise (Information-Theoretic Uniqueness vs. Existing KB) -->
+        <section id="tab-surprise" class="tab-panel">
+          <!-- Concept & Formula Strip -->
+          <div class="subcard" style="margin-bottom:10px;">
+            <div class="row between" style="margin-bottom:6px;">
+              <div>
+                <h2 style="margin:0;">Corpus-Relative Information Surprise</h2>
+                <div class="muted" style="font-size:12px;">
+                  Measures how unique and informative a chunk or incoming article is <b>compared to your existing KB</b>—combining Vector Semantic Distance (<span class="mono">1 - max cos</span>), Shannon Excess Surprisal / KL-Divergence (<span class="mono">bits/tok</span>), and Net-New Claim Uniqueness.
+                </div>
+              </div>
+              <div id="surprise-summary-pills" class="row"></div>
+            </div>
+            <div class="grid-4" style="grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); margin-top:8px;">
+              <div>
+                <label style="display:flex; justify-content:space-between; font-size:11px; color:var(--muted);">
+                  <span>Semantic Vector Distance</span><span id="lbl-sw-sem" class="mono">0.40</span>
+                </label>
+                <input id="sw-sem" type="range" min="0" max="1" step="0.05" value="0.40" oninput="loadCorpusSurprise()" />
+              </div>
+              <div>
+                <label style="display:flex; justify-content:space-between; font-size:11px; color:var(--muted);">
+                  <span>Shannon Surprisal / KL Bits</span><span id="lbl-sw-lex" class="mono">0.30</span>
+                </label>
+                <input id="sw-lex" type="range" min="0" max="1" step="0.05" value="0.30" oninput="loadCorpusSurprise()" />
+              </div>
+              <div>
+                <label style="display:flex; justify-content:space-between; font-size:11px; color:var(--muted);">
+                  <span>Net-New Claim &amp; Metric Delta</span><span id="lbl-sw-claim" class="mono">0.30</span>
+                </label>
+                <input id="sw-claim" type="range" min="0" max="1" step="0.05" value="0.30" oninput="loadCorpusSurprise()" />
+              </div>
+            </div>
+          </div>
+
+          <!-- Live "Test Incoming Article" Admission Sandbox -->
+          <div class="subcard" style="margin-bottom:10px; border-color:var(--primary);">
+            <div class="row between" style="margin-bottom:8px;">
+              <h3 style="margin:0; color:var(--primary);">Live Incoming Article Surprise Sandbox (Read-Only Admission Test)</h3>
+              <div class="row" style="gap:5px;">
+                <button style="font-size:11px; padding:3px 8px;" onclick="fillSurprisePreset('novel')">Preset: Novel SAE Paper</button>
+                <button style="font-size:11px; padding:3px 8px;" onclick="fillSurprisePreset('echo')">Preset: Zero-RAG Recap Echo</button>
+                <button style="font-size:11px; padding:3px 8px;" onclick="fillSurprisePreset('delta')">Preset: New Benchmark Delta</button>
+              </div>
+            </div>
+            <div style="display:flex; flex-direction:column; gap:6px; margin-bottom:8px;">
+              <input id="cand-title" type="text" placeholder="Candidate article title..." style="width:100%;" />
+              <textarea id="cand-text" rows="3" placeholder="Paste an abstract, blog excerpt, or research note to calculate its exact bits of surprise against your existing corpus..."
+                style="width:100%; background:var(--code-bg); color:var(--text); border:1px solid var(--border); border-radius:8px; padding:8px; font-family:inherit; font-size:12px;"></textarea>
+              <div class="row between">
+                <span class="muted" style="font-size:11px;">Computes surprise strictly read-only without mutating your vault or sidecar index.</span>
+                <button class="primary" onclick="runCandidateSurprise()">Calculate Data Surprise</button>
+              </div>
+            </div>
+            <div id="cand-result"></div>
+          </div>
+
+          <!-- Chronological Arrival-Order Surprise SVG -->
+          <div class="subcard" style="margin-bottom:10px;">
+            <div class="row between" style="margin-bottom:6px;">
+              <h3 style="margin:0;">Chronological Arrival-Order Surprise (Bayesian Novelty as KB Grows)</h3>
+              <span class="muted" style="font-size:11px;">Each doc scored strictly against earlier publications</span>
+            </div>
+            <svg id="arrival-svg" viewBox="0 0 680 165" style="width:100%; max-height:175px;"></svg>
+          </div>
+
+          <!-- Leaderboard + Selected Chunk Shannon Bits Breakdown -->
+          <div class="grid-2" style="grid-template-columns: 1.35fr 1fr;">
+            <div class="subcard" style="overflow-x:auto;">
+              <h3>Corpus Surprise Leaderboard (Click Row to Inspect Bits)</h3>
+              <table>
+                <thead>
+                  <tr>
+                    <th>Document</th>
+                    <th>Surprise</th>
+                    <th>Excess Bits</th>
+                    <th>Overlap</th>
+                    <th>Verdict</th>
+                  </tr>
+                </thead>
+                <tbody id="surprise-tbody"></tbody>
+              </table>
+            </div>
+            <div id="surprise-inspector" class="subcard">
+              <div class="muted">Click any document in the Surprise Leaderboard to inspect its token-level Shannon surprisal bits, novel vs. repeated metrics, and closest existing neighbor.</div>
+            </div>
+          </div>
+        </section>
       </main>
     </div>
   </div>
@@ -503,6 +593,7 @@
       if (tabName === "surprisal") loadSurprisal();
       if (tabName === "pareto") { loadPareto(); runRetrievalCompare(); }
       if (tabName === "supersession") loadSupersession();
+      if (tabName === "surprise") loadCorpusSurprise();
       if (tabName === "policy") { refreshPolicyDiff(); loadAuditQueue(); loadSleepAndSkills(); }
     }
 
@@ -1200,6 +1291,233 @@
       await api("/api/skills/status", { method: "POST", body: JSON.stringify({ skill_id: skillId, status }) });
       toast(`Skill marked as ${status}`);
       await loadSleepAndSkills();
+    }
+
+    let surpriseProfile = null;
+    let selectedSurpriseId = null;
+
+    const SURPRISE_PRESETS = {
+      novel: {
+        title: "Sparse Autoencoder Feature Steering in Reasoning Models (2026)",
+        text: "Mechanistic interpretability via monosemantic sparse autoencoders (SAEs) with 131,072 latents isolates causal steering circuits that reduce sycophancy by 47.3% on TruthfulQA while preserving 94.8% accuracy on GSM8K."
+      },
+      echo: {
+        title: "Yet Another Zero-RAG Mastery Pruning Summary Blog",
+        text: "External RAG corpora store millions of tokens of textbook explanations that modern large language models already encode in parametric weights. Zero-RAG introduces a Mastery-Score >= 0.85 probe achieving 41.2% active index reduction and +6.8% F1 gain on multi-hop QA benchmarks."
+      },
+      delta: {
+        title: "Field Benchmark: Adding Hybrid BM25 + Warm Gists to Medical Triage Agents",
+        text: "Applying four-tier memory metabolism and SQLite FTS5 BM25 on 85,000 clinical triage notes cut median retrieval latency from 420ms to 68ms while reducing dosage hallucination rates by 61.5% across 1,200 clinician-audited cases."
+      }
+    };
+
+    function verdictBadge(v) {
+      if (!v) return "";
+      const cls = v.code === "admit_hot" ? "pill-llm" : (v.code === "redundant_echo" ? "pill-fallback" : "pill-heuristic");
+      const short = v.code === "admit_hot" ? "ADMIT HOT" : (v.code === "redundant_echo" ? "REDUNDANT ECHO" : "WARM GIST");
+      return `<span class="pill ${cls}">${short}</span>`;
+    }
+
+    function fillSurprisePreset(key) {
+      const p = SURPRISE_PRESETS[key];
+      if (!p) return;
+      document.getElementById("cand-title").value = p.title;
+      document.getElementById("cand-text").value = p.text;
+      runCandidateSurprise();
+    }
+
+    async function loadCorpusSurprise() {
+      const ws = parseFloat(document.getElementById("sw-sem").value);
+      const wl = parseFloat(document.getElementById("sw-lex").value);
+      const wc = parseFloat(document.getElementById("sw-claim").value);
+      const sum = ws + wl + wc || 1;
+      document.getElementById("lbl-sw-sem").textContent = (ws / sum).toFixed(2);
+      document.getElementById("lbl-sw-lex").textContent = (wl / sum).toFixed(2);
+      document.getElementById("lbl-sw-claim").textContent = (wc / sum).toFixed(2);
+
+      surpriseProfile = await api(`/api/surprise?w_semantic=${ws}&w_lexical=${wl}&w_claim=${wc}`);
+      const s = surpriseProfile.summary;
+      document.getElementById("surprise-summary-pills").innerHTML = `
+        <span class="pill pill-info">Avg Surprise: ${(s.avg_surprise * 100).toFixed(0)}%</span>
+        <span class="pill pill-llm">${s.high_surprise_count} High Gain</span>
+        <span class="pill pill-fallback">${s.redundant_count} Redundant</span>
+        <span class="pill mono">Vocab: ${s.vocab_size}</span>
+      `;
+      if (!selectedSurpriseId && surpriseProfile.items.length) {
+        selectedSurpriseId = surpriseProfile.items[0].chunk_id;
+      }
+      renderArrivalSVG(surpriseProfile.arrival_timeline);
+      renderSurpriseLeaderboard();
+      renderSurpriseInspector();
+
+      if (!document.getElementById("cand-title").value) {
+        fillSurprisePreset("novel");
+      }
+    }
+
+    function renderArrivalSVG(timeline) {
+      const svg = document.getElementById("arrival-svg");
+      if (!timeline || !timeline.length) return;
+      const W = 680, H = 165, pL = 42, pR = 16, pT = 18, pB = 28;
+      const pw = W - pL - pR, ph = H - pT - pB;
+      const n = timeline.length;
+      const barW = Math.max(8, (pw / n) - 5);
+
+      let html = `
+        <line x1="${pL}" y1="${pT}" x2="${pL}" y2="${H-pB}" stroke="var(--border)"/>
+        <line x1="${pL}" y1="${H-pB}" x2="${W-pR}" y2="${H-pB}" stroke="var(--border)"/>
+        <line x1="${pL}" y1="${pT+ph*0.38}" x2="${W-pR}" y2="${pT+ph*0.38}" stroke="var(--success)" stroke-dasharray="3,3" opacity="0.6"/>
+        <line x1="${pL}" y1="${pT+ph*0.62}" x2="${W-pR}" y2="${pT+ph*0.62}" stroke="var(--danger)" stroke-dasharray="3,3" opacity="0.6"/>
+        <text x="${pL-5}" y="${pT+4}" text-anchor="end" font-size="10" fill="var(--muted)">100%</text>
+        <text x="${pL-5}" y="${pT+ph*0.5+3}" text-anchor="end" font-size="10" fill="var(--muted)">50%</text>
+        <text x="${pL-5}" y="${H-pB}" text-anchor="end" font-size="10" fill="var(--muted)">0%</text>
+        <text x="${pL+6}" y="${pT+11}" font-size="10" fill="var(--muted)">Chronological Arrival Order (Oldest → Newest) · Red = Derivative Echo Drop</text>
+      `;
+
+      timeline.forEach((pt, i) => {
+        const x = pL + 4 + i * (pw / n);
+        const h = Math.max(4, pt.arrival_surprise * ph);
+        const y = pT + ph - h;
+        const col = !pt.is_canonical ? "var(--danger)" : (pt.arrival_surprise >= 0.62 ? "var(--success)" : "var(--warning)");
+        const isSel = pt.chunk_id === selectedSurpriseId;
+        html += `
+          <g style="cursor:pointer;" onclick="selectSurpriseChunk('${escapeHtml(pt.chunk_id)}')">
+            <rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${h.toFixed(1)}" rx="3"
+                  fill="${col}" fill-opacity="${isSel ? '1' : '0.78'}" stroke="${isSel ? 'var(--text)' : 'none'}" stroke-width="1.5">
+              <title>#${pt.order} ${escapeHtml(pt.title)} — Arrival Surprise ${(pt.arrival_surprise*100).toFixed(0)}% (prior overlap ${(pt.max_prior_similarity*100).toFixed(0)}%)</title>
+            </rect>
+            ${i % 3 === 0 ? `<text x="${(x + barW/2).toFixed(1)}" y="${H-8}" text-anchor="middle" font-size="10" fill="var(--muted)">#${pt.order}</text>` : ''}
+          </g>
+        `;
+      });
+      svg.innerHTML = html;
+    }
+
+    function selectSurpriseChunk(cid) {
+      selectedSurpriseId = cid;
+      renderArrivalSVG(surpriseProfile.arrival_timeline);
+      renderSurpriseLeaderboard();
+      renderSurpriseInspector();
+    }
+
+    function renderSurpriseLeaderboard() {
+      const tbody = document.getElementById("surprise-tbody");
+      tbody.innerHTML = (surpriseProfile?.items || []).map(item => `
+        <tr class="clickable" onclick="selectSurpriseChunk('${escapeHtml(item.chunk_id)}')" style="${item.chunk_id === selectedSurpriseId ? 'background:var(--surface);' : ''}">
+          <td>
+            <div style="font-weight:600;">${escapeHtml(item.title)}</div>
+            <div class="muted mono" style="font-size:11px;">${item.source_genre.replace(/_/g, " ")} · KL ${item.kl_divergence_bits}b · ${item.bits_per_100_tokens} b/100t</div>
+          </td>
+          <td class="mono"><b>${(item.composite_surprise * 100).toFixed(0)}%</b></td>
+          <td class="mono" style="color:${item.excess_surprisal_bits >= 0.5 ? 'var(--success)' : (item.excess_surprisal_bits <= 0 ? 'var(--danger)' : 'var(--muted)')};">
+            ${item.excess_surprisal_bits >= 0 ? '+' : ''}${item.excess_surprisal_bits.toFixed(2)}b
+          </td>
+          <td class="mono">${(item.nearest_neighbor.effective_overlap * 100).toFixed(0)}%</td>
+          <td>${verdictBadge(item.admission_verdict)}</td>
+        </tr>
+      `).join("");
+    }
+
+    function renderSurpriseInspector() {
+      const box = document.getElementById("surprise-inspector");
+      const item = (surpriseProfile?.items || []).find(x => x.chunk_id === selectedSurpriseId);
+      if (!item) return;
+
+      const bar = (lbl, val, col) => `
+        <div style="margin-bottom:6px;">
+          <div class="row between" style="font-size:11px;">
+            <span class="muted">${lbl}</span>
+            <span class="mono"><b>${(val * 100).toFixed(0)}%</b></span>
+          </div>
+          <div class="bar-track" style="margin-top:3px;"><div style="width:${Math.round(val*100)}%; background:${col};"></div></div>
+        </div>
+      `;
+
+      box.innerHTML = `
+        <div class="row between" style="margin-bottom:6px;">
+          <span class="mono" style="font-size:11px; font-weight:700;">${escapeHtml(item.chunk_id)}</span>
+          ${verdictBadge(item.admission_verdict)}
+        </div>
+        <div style="font-weight:700; margin-bottom:8px;">${escapeHtml(item.title)}</div>
+        ${bar("Vector Semantic Surprise (1 - NN overlap)", item.semantic_surprise, "var(--primary)")}
+        ${bar("Shannon Lexical Surprise (Excess Bits + OOV)", item.lexical_surprise, "var(--purple)")}
+        ${bar("Net-New Claim & Metric Uniqueness", item.claim_uniqueness, "var(--success)")}
+        <div class="card" style="padding:8px; margin:8px 0; font-size:11.5px;">
+          <div><b>Closest Existing Doc:</b> ${escapeHtml(item.nearest_neighbor.title || "None")}</div>
+          <div class="mono muted" style="margin-top:3px;">
+            cos=${item.nearest_neighbor.cosine_similarity} · overlap=${item.nearest_neighbor.effective_overlap} ·
+            H(c||D)=${item.cross_entropy_bits} bits · D_KL=${item.kl_divergence_bits} bits
+          </div>
+        </div>
+        <div style="margin-bottom:8px;">
+          <h3>Most Surprising Terms (-log₂ P_corpus bits)</h3>
+          <div class="row" style="gap:5px;">
+            ${item.top_surprising_terms.map(t => `<span class="pill pill-llm mono">${escapeHtml(t.term)} (${t.surprisal_bits}b · df:${t.corpus_doc_freq})</span>`).join("")}
+          </div>
+        </div>
+        <div style="margin-bottom:8px;">
+          <h3>Most Expected / Common Corpus Terms</h3>
+          <div class="row" style="gap:5px;">
+            ${item.top_expected_terms.map(t => `<span class="pill mono">${escapeHtml(t.term)} (${t.surprisal_bits}b · ${t.corpus_doc_pct}%)</span>`).join("")}
+          </div>
+        </div>
+        <div>
+          <h3>Net-New vs. Already-Known Metrics</h3>
+          <div class="row" style="gap:5px;">
+            ${item.novel_metrics.map(m => `<span class="pill pill-info mono">+ ${escapeHtml(m)}</span>`).join("")}
+            ${item.redundant_metrics.map(m => `<span class="pill pill-fallback mono">dup: ${escapeHtml(m)}</span>`).join("")}
+            ${(!item.novel_metrics.length && !item.redundant_metrics.length) ? '<span class="muted" style="font-size:11px;">Qualitative note (no numeric metrics)</span>' : ''}
+          </div>
+        </div>
+      `;
+    }
+
+    async function runCandidateSurprise() {
+      const title = document.getElementById("cand-title").value.trim();
+      const text = document.getElementById("cand-text").value.trim();
+      if (title.length < 2 || text.length < 10) {
+        toast("Enter a title and at least a short paragraph to score.");
+        return;
+      }
+      const ws = parseFloat(document.getElementById("sw-sem").value);
+      const wl = parseFloat(document.getElementById("sw-lex").value);
+      const wc = parseFloat(document.getElementById("sw-claim").value);
+
+      const res = await api("/api/surprise/candidate", {
+        method: "POST",
+        body: JSON.stringify({ title, text, w_semantic: ws, w_lexical: wl, w_claim: wc })
+      });
+      const c = res.candidate;
+      const topNb = c.top_neighbors[0];
+      document.getElementById("cand-result").innerHTML = `
+        <div class="card" style="padding:10px; border-color:${c.admission_verdict.code === 'admit_hot' ? 'var(--success)' : (c.admission_verdict.code === 'redundant_echo' ? 'var(--danger)' : 'var(--warning)')};">
+          <div class="row between" style="margin-bottom:6px;">
+            <div class="row">
+              <span class="mono" style="font-size:18px; font-weight:700;">Surprise: ${(c.composite_surprise * 100).toFixed(1)}%</span>
+              ${verdictBadge(c.admission_verdict)}
+              ${modeBadgeHTML(c.computation_mode, c.fallback_reason)}
+            </div>
+            <span class="mono muted" style="font-size:11px;">
+              Excess: ${c.excess_surprisal_bits >= 0 ? '+' : ''}${c.excess_surprisal_bits}b/tok · Unseen terms: ${(c.unseen_term_ratio*100).toFixed(0)}%
+            </span>
+          </div>
+          <div class="muted" style="font-size:12px; margin-bottom:6px;">
+            <b>Verdict:</b> ${escapeHtml(c.admission_verdict.label)} ·
+            <b>Closest Existing Doc:</b> ${topNb ? `${escapeHtml(topNb.title)} (overlap ${(topNb.effective_overlap*100).toFixed(0)}%)` : 'None'}
+          </div>
+          <div class="row" style="gap:6px; margin-bottom:6px;">
+            <span class="pill">Semantic Dist: ${(c.semantic_surprise*100).toFixed(0)}%</span>
+            <span class="pill">Shannon Lexical: ${(c.lexical_surprise*100).toFixed(0)}%</span>
+            <span class="pill">Net-New Claims: ${(c.claim_uniqueness*100).toFixed(0)}%</span>
+            <span class="pill mono">D_KL: ${c.kl_divergence_bits} bits</span>
+          </div>
+          <div class="row" style="gap:5px;">
+            <span class="muted" style="font-size:11px;">Top Surprising Terms:</span>
+            ${c.top_surprising_terms.slice(0, 6).map(t => `<span class="pill pill-llm mono">${escapeHtml(t.term)} (${t.surprisal_bits}b)</span>`).join("")}
+            ${c.redundant_metrics.map(m => `<span class="pill pill-fallback mono">already in KB: ${escapeHtml(m)}</span>`).join("")}
+          </div>
+        </div>
+      `;
     }
 
     async function init() {

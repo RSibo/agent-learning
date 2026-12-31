@@ -24,6 +24,11 @@ from .models import MemoryTier, SkillStatus, TaskMode
 from .providers.factory import ProviderSuite, create_provider_suite
 from .retrieval import RetrievalEngine
 from .store import SidecarStore
+from .surprise import (
+    SurpriseWeights,
+    compute_corpus_surprise_profile,
+    score_candidate_text_surprise,
+)
 from .vault import ReadOnlyObsidianVault, sanitize_vault_display_name
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
@@ -81,6 +86,14 @@ class DecayCurveRequest(BaseModel):
     horizon_days: int = Field(1825, ge=90, le=7300)
     citation_days: list[float] = Field(default_factory=list)
     policy_override: Optional[dict[str, Any]] = None
+
+
+class CandidateSurpriseRequest(BaseModel):
+    title: str = Field(..., min_length=2)
+    text: str = Field(..., min_length=10)
+    w_semantic: float = Field(0.40, ge=0.0, le=1.0)
+    w_lexical: float = Field(0.30, ge=0.0, le=1.0)
+    w_claim: float = Field(0.30, ge=0.0, le=1.0)
 
 
 class WorkbenchRuntime:
@@ -446,6 +459,38 @@ def create_app(
     def trigger_sleep_dream() -> dict[str, Any]:
         out = runtime.metabolism.run_sleep_dream_cycle(max_dreams=3)
         return {**out, "provider_status": runtime.providers.status_dict()}
+
+    @app.get("/api/surprise")
+    def get_corpus_surprise(
+        w_semantic: float = 0.40,
+        w_lexical: float = 0.30,
+        w_claim: float = 0.30,
+    ) -> dict[str, Any]:
+        chunks = runtime.store.list_chunks()
+        spec, vecs = runtime.metabolism._select_clustering_vectors()
+        weights = SurpriseWeights(semantic=w_semantic, kl_lexical=w_lexical, claim_delta=w_claim)
+        profile = compute_corpus_surprise_profile(chunks, vecs, embedding_spec=spec, weights=weights)
+        return {**profile, "provider_status": runtime.providers.status_dict()}
+
+    @app.post("/api/surprise/candidate")
+    def evaluate_candidate_surprise(req: CandidateSurpriseRequest) -> dict[str, Any]:
+        chunks = runtime.store.list_chunks()
+        spec, vecs = runtime.metabolism._select_clustering_vectors()
+        weights = SurpriseWeights(
+            semantic=req.w_semantic,
+            kl_lexical=req.w_lexical,
+            claim_delta=req.w_claim,
+        )
+        result = score_candidate_text_surprise(
+            title=req.title,
+            text=req.text,
+            chunks=chunks,
+            vectors=vecs,
+            embedder=runtime.providers,
+            embedding_spec=spec,
+            weights=weights,
+        )
+        return {"candidate": result, "provider_status": runtime.providers.status_dict()}
 
     @app.post("/api/skills/status")
     def update_skill_status(req: SkillStatusRequest) -> dict[str, Any]:
