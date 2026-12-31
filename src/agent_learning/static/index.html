@@ -128,6 +128,69 @@
       border: 1px solid var(--primary); color: var(--text); padding: 9px 14px;
       border-radius: 10px; font-size: 12px; display: none; z-index: 999; box-shadow: 0 10px 25px rgba(0,0,0,0.35);
     }
+    .surprise-metric-card {
+      position: relative;
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 10px;
+      transition: border-color 0.15s ease;
+    }
+    .surprise-metric-card:hover { border-color: var(--primary); }
+    .surprise-metric-trigger {
+      display: inline-flex; align-items: center; gap: 5px;
+      background: transparent; border: none; padding: 0; color: var(--text);
+      font-size: 12px; font-weight: 600; cursor: help;
+    }
+    .surprise-metric-trigger:hover { border-color: transparent; color: var(--primary); }
+    .surprise-info-badge {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 15px; height: 15px; border-radius: 999px;
+      background: var(--surface-2); border: 1px solid var(--border);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; font-weight: 700;
+    }
+    .surprise-popover {
+      display: none;
+      position: absolute;
+      top: calc(100% + 8px);
+      left: 0;
+      width: min(340px, 90vw);
+      background: var(--surface);
+      border: 1px solid var(--primary);
+      border-radius: 10px;
+      padding: 11px 12px;
+      z-index: 60;
+      pointer-events: none;
+      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.42);
+      font-size: 12px;
+      line-height: 1.48;
+      color: var(--text);
+    }
+    .surprise-popover.align-center { left: 50%; transform: translateX(-50%); }
+    .surprise-popover.align-right { left: auto; right: 0; }
+    @media (max-width: 720px) {
+      .surprise-popover, .surprise-popover.align-center, .surprise-popover.align-right {
+        left: 0; right: 0; transform: none; width: 100%;
+      }
+    }
+    @media (hover: hover) {
+      .surprise-metric-card:hover:not(:has(input:active)) .surprise-popover,
+      .surprise-metric-card:focus-within:not(:has(input:focus)) .surprise-popover {
+        display: block;
+      }
+    }
+    .surprise-metric-card.tip-open .surprise-popover {
+      display: block;
+      pointer-events: auto;
+    }
+    .surprise-popover-close { display: none; padding: 1px 6px; font-size: 11px; }
+    .surprise-metric-card.tip-open .surprise-popover-close { display: inline-flex; }
+    .surprise-formula-box {
+      background: var(--code-bg); border: 1px solid var(--border);
+      border-radius: 7px; padding: 7px 9px; margin: 7px 0;
+    }
+    .surprise-formula-box ul { margin: 5px 0 0 16px; padding: 0; color: var(--muted); }
+    .surprise-formula-box li { margin-bottom: 3px; }
   </style>
 </head>
 <body>
@@ -451,24 +514,96 @@
               </div>
               <div id="surprise-summary-pills" class="row"></div>
             </div>
-            <div class="grid-4" style="grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); margin-top:8px;">
-              <div>
-                <label style="display:flex; justify-content:space-between; font-size:11px; color:var(--muted);">
-                  <span>Semantic Vector Distance</span><span id="lbl-sw-sem" class="mono">0.40</span>
-                </label>
+            <div class="muted" style="font-size:11.5px; margin-bottom:7px;">
+              Hover any measurement card (or click <span class="surprise-info-badge" style="color:var(--text);">i</span>) for intuition &amp; calculation overview.
+            </div>
+            <div class="grid-4" style="grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); margin-top:4px;">
+              <div id="sw-card-sem" class="surprise-metric-card">
+                <div class="row between" style="margin-bottom:4px;">
+                  <button type="button" class="surprise-metric-trigger" onclick="toggleSurpriseMetricTip('sem', event)" aria-describedby="sw-pop-sem">
+                    <span style="border-bottom:1px dotted var(--muted);">1. Semantic Distance</span>
+                    <span class="surprise-info-badge" style="color:var(--primary);">i</span>
+                  </button>
+                  <span id="lbl-sw-sem" class="mono" style="color:var(--primary); font-weight:600;">0.40</span>
+                </div>
                 <input id="sw-sem" type="range" min="0" max="1" step="0.05" value="0.40" oninput="loadCorpusSurprise()" />
+                <div class="muted mono" style="font-size:11px;">1 - max_cos(c, D)</div>
+                <div id="sw-pop-sem" role="tooltip" class="surprise-popover" style="border-color:var(--primary);">
+                  <div class="row between" style="margin-bottom:6px;">
+                    <strong style="color:var(--primary);">1. Semantic Vector Distance</strong>
+                    <button type="button" class="surprise-popover-close" onclick="closeAllSurpriseMetricTips(event)">✕</button>
+                  </div>
+                  <div><strong>Intuition:</strong> <span class="muted">Measures how far this chunk sits in embedding space from the closest note already in your KB. High score = new topic neighborhood; low score = paraphrase or recap of an existing doc.</span></div>
+                  <div class="surprise-formula-box">
+                    <div style="font-weight:600;">Calculation Overview</div>
+                    <div class="mono" style="color:var(--primary); margin-top:2px;">S_sem = 1 − (0.80·nn_eff + 0.20·kNN3)</div>
+                    <ul>
+                      <li>Compares vectors strictly inside one <span class="mono">(provider, model, dims)</span> space against peer docs.</li>
+                      <li>Uses containment-aware overlap (<span class="mono">0.25·cos + 0.75·contain</span> when <span class="mono">cos ≥ 0.42</span>) so short recaps can't hide behind length differences.</li>
+                      <li>Excludes a canonical paper's own later recap blogs from penalizing the original source.</li>
+                    </ul>
+                  </div>
+                  <div class="muted"><strong>Typical range:</strong> New paper ~84–87% · Recap echo ~24–36%.</div>
+                </div>
               </div>
-              <div>
-                <label style="display:flex; justify-content:space-between; font-size:11px; color:var(--muted);">
-                  <span>Shannon Surprisal / KL Bits</span><span id="lbl-sw-lex" class="mono">0.30</span>
-                </label>
-                <input id="sw-lex" type="range" min="0" max="1" step="0.05" value="0.30" oninput="loadCorpusSurprise()" />
+
+              <div id="sw-card-lex" class="surprise-metric-card">
+                <div class="row between" style="margin-bottom:4px;">
+                  <button type="button" class="surprise-metric-trigger" onclick="toggleSurpriseMetricTip('lex', event)" aria-describedby="sw-pop-lex">
+                    <span style="border-bottom:1px dotted var(--muted);">2. Shannon Bits (KL)</span>
+                    <span class="surprise-info-badge" style="color:var(--purple);">i</span>
+                  </button>
+                  <span id="lbl-sw-lex" class="mono" style="color:var(--purple); font-weight:600;">0.30</span>
+                </div>
+                <input id="sw-lex" type="range" min="0" max="1" step="0.05" value="0.30" style="accent-color:var(--purple);" oninput="loadCorpusSurprise()" />
+                <div class="muted mono" style="font-size:11px;">H(c||D) - H(D) + OOV</div>
+                <div id="sw-pop-lex" role="tooltip" class="surprise-popover align-center" style="border-color:var(--purple);">
+                  <div class="row between" style="margin-bottom:6px;">
+                    <strong style="color:var(--purple);">2. Shannon Excess Surprisal (Bits)</strong>
+                    <button type="button" class="surprise-popover-close" onclick="closeAllSurpriseMetricTips(event)">✕</button>
+                  </div>
+                  <div><strong>Intuition:</strong> <span class="muted">Measures how many <i>extra bits of information</i> it takes to encode this note using your existing KB's word distribution. Unseen concepts carry high surprisal (<span class="mono">-log₂ P</span>); recycled buzzwords add near-zero bits.</span></div>
+                  <div class="surprise-formula-box">
+                    <div style="font-weight:600;">Calculation Overview</div>
+                    <div class="mono" style="color:var(--purple); margin-top:2px;">Excess = H(c||D) − H(D)</div>
+                    <div class="mono muted">S_lex = 0.55·norm(Excess) + 0.45·OOV</div>
+                    <ul>
+                      <li>Builds a leave-one-out Dirichlet-smoothed prior <span class="mono">P_D(w) = (cnt + 0.5)/(N + 0.5|V|)</span>.</li>
+                      <li>Subtracts baseline corpus entropy <span class="mono">H(D)</span> so scores stay length-invariant (raw KL inflates on short texts).</li>
+                      <li>Blends excess bits/token with the unseen Out-of-Vocabulary (<span class="mono">OOV</span>) term ratio.</li>
+                    </ul>
+                  </div>
+                  <div class="muted"><strong>Typical range:</strong> <span class="mono">+1.5 to +2.0b</span> (new concepts) · <span class="mono">≤ 0.1b</span> (recap).</div>
+                </div>
               </div>
-              <div>
-                <label style="display:flex; justify-content:space-between; font-size:11px; color:var(--muted);">
-                  <span>Net-New Claim &amp; Metric Delta</span><span id="lbl-sw-claim" class="mono">0.30</span>
-                </label>
-                <input id="sw-claim" type="range" min="0" max="1" step="0.05" value="0.30" oninput="loadCorpusSurprise()" />
+
+              <div id="sw-card-claim" class="surprise-metric-card">
+                <div class="row between" style="margin-bottom:4px;">
+                  <button type="button" class="surprise-metric-trigger" onclick="toggleSurpriseMetricTip('claim', event)" aria-describedby="sw-pop-claim">
+                    <span style="border-bottom:1px dotted var(--muted);">3. Net-New Claims</span>
+                    <span class="surprise-info-badge" style="color:var(--success);">i</span>
+                  </button>
+                  <span id="lbl-sw-claim" class="mono" style="color:var(--success); font-weight:600;">0.30</span>
+                </div>
+                <input id="sw-claim" type="range" min="0" max="1" step="0.05" value="0.30" style="accent-color:var(--success);" oninput="loadCorpusSurprise()" />
+                <div class="muted mono" style="font-size:11px;">|Facts(c) \ Prior|</div>
+                <div id="sw-pop-claim" role="tooltip" class="surprise-popover align-right" style="border-color:var(--success);">
+                  <div class="row between" style="margin-bottom:6px;">
+                    <strong style="color:var(--success);">3. Net-New Claim &amp; Metric Delta</strong>
+                    <button type="button" class="surprise-popover-close" onclick="closeAllSurpriseMetricTips(event)">✕</button>
+                  </div>
+                  <div><strong>Intuition:</strong> <span class="muted">Checks whether an article introduces <i>genuinely new empirical results, benchmarks, or claims</i>—or just re-quotes numbers already captured from an earlier or higher-authority paper.</span></div>
+                  <div class="surprise-formula-box">
+                    <div style="font-weight:600;">Calculation Overview</div>
+                    <div class="mono" style="color:var(--success); margin-top:2px;">S_clm = |Claims(c) \ Prior| / |Claims(c)|</div>
+                    <ul>
+                      <li>Extracts claim signatures and normalized quantitative metrics (<span class="mono">%</span>, <span class="mono">x</span>, <span class="mono">ms</span>, token counts, thresholds).</li>
+                      <li>Compares strictly against earlier-published or higher-authority peer docs (<span class="mono">Prior</span>).</li>
+                      <li>Applies a <span class="mono">0.20×</span> damping penalty when a non-canonical note echoes only already-known numbers with zero new metrics.</li>
+                    </ul>
+                  </div>
+                  <div class="muted"><strong>Typical range:</strong> New empirical numbers ~95–100% · Repeated stats ~5–18%.</div>
+                </div>
               </div>
             </div>
           </div>
@@ -1519,6 +1654,32 @@
         </div>
       `;
     }
+
+    function closeAllSurpriseMetricTips(ev) {
+      if (ev) ev.stopPropagation();
+      ["sem", "lex", "claim"].forEach(k => {
+        const el = document.getElementById(`sw-card-${k}`);
+        if (el) el.classList.remove("tip-open");
+      });
+    }
+
+    function toggleSurpriseMetricTip(key, ev) {
+      if (ev) ev.stopPropagation();
+      const target = document.getElementById(`sw-card-${key}`);
+      if (!target) return;
+      const willOpen = !target.classList.contains("tip-open");
+      closeAllSurpriseMetricTips();
+      if (willOpen) target.classList.add("tip-open");
+    }
+
+    document.addEventListener("click", (ev) => {
+      if (!ev.target || !ev.target.closest || !ev.target.closest(".surprise-metric-card")) {
+        closeAllSurpriseMetricTips();
+      }
+    });
+    document.addEventListener("keydown", (ev) => {
+      if (ev.key === "Escape") closeAllSurpriseMetricTips();
+    });
 
     async function init() {
       await loadPolicy();
