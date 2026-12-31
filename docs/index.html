@@ -1,0 +1,2126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Agent Learning — Interactive RAG Memory &amp; Surprise Workbench</title>
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+  <style>
+    :root {
+      --background: #0b0d12;
+      --foreground: #f1f5f9;
+      --card: #13161f;
+      --border: #262c3a;
+      --primary: #3b82f6;
+      --primary-foreground: #ffffff;
+      --secondary: #1e2433;
+      --secondary-foreground: #e2e8f0;
+      --muted-foreground: #94a3b8;
+      --success: #4ade80;
+      --warning: #fbbf24;
+      --error: #f87171;
+      --link: #60a5fa;
+      --code-foreground: #cbd5e1;
+      --chart-1: #3b82f6;
+      --chart-2: #38bdf8;
+      --chart-4: #c084fc;
+    }
+    html.light {
+      --background: #f8fafc;
+      --foreground: #0f172a;
+      --card: #ffffff;
+      --border: #cbd5e1;
+      --primary: #2563eb;
+      --primary-foreground: #ffffff;
+      --secondary: #e2e8f0;
+      --secondary-foreground: #1e293b;
+      --muted-foreground: #475569;
+      --success: #16a34a;
+      --warning: #d97706;
+      --error: #dc2626;
+      --link: #2563eb;
+      --code-foreground: #1e293b;
+      --chart-1: #2563eb;
+      --chart-2: #0284c7;
+      --chart-4: #9333ea;
+    }
+    * { -webkit-tap-highlight-color: transparent; }
+    input[type="range"] {
+      height: 28px;
+      cursor: pointer;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .dot-anim { transition: cx 0.25s ease, cy 0.25s ease, r 0.18s ease, fill 0.2s ease; }
+    .surprise-tip-wrap { position: relative; }
+    .surprise-popover {
+      display: none;
+      position: absolute;
+      top: calc(100% + 8px);
+      z-index: 45;
+      pointer-events: none;
+      box-shadow: 0 14px 34px rgba(0, 0, 0, 0.42);
+    }
+    @media (hover: hover) {
+      .surprise-tip-wrap:hover:not(:has(input:active)) .surprise-popover,
+      .surprise-tip-wrap:focus-within:not(:has(input:focus)) .surprise-popover {
+        display: block;
+      }
+    }
+    .surprise-tip-wrap.tip-open .surprise-popover {
+      display: block;
+      pointer-events: auto;
+    }
+    .surprise-tip-close { display: none; }
+    .surprise-tip-wrap.tip-open .surprise-tip-close { display: inline-flex; }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased p-0 m-0">
+  <div class="max-w-3xl mx-auto pb-10">
+    <!-- Sticky Mobile Header -->
+    <header class="sticky top-0 z-30 bg-[var(--background)]/95 backdrop-blur border-b border-[var(--border)] px-3 pt-3 pb-2 space-y-2">
+      <div class="flex items-center justify-between gap-2">
+        <div class="min-w-0">
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <h1 class="text-sm sm:text-base font-bold tracking-tight truncate">Agent Learning Lab</h1>
+            <span class="text-xs px-2 py-0.5 rounded-full border border-[var(--warning)] text-[var(--warning)] font-semibold whitespace-nowrap">HEURISTIC / OFFLINE</span>
+          </div>
+          <p class="text-xs text-[var(--muted-foreground)] truncate">22 AI/Agents/ML arXiv papers &amp; blogs · 12 Golden Queries</p>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button id="theme-toggle-btn" onclick="toggleStandaloneTheme()" class="text-xs px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] font-medium active:scale-95" title="Switch light/dark theme">Light</button>
+          <button onclick="resetAll()" class="text-xs px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] font-medium active:scale-95">Reset</button>
+        </div>
+      </div>
+
+      <!-- Segmented Task Lens Bar -->
+      <div class="grid grid-cols-3 gap-1 p-1 rounded-xl bg-[var(--card)] border border-[var(--border)]" role="tablist">
+        <button id="lens-qa" onclick="setTaskMode('qa')" class="lens-btn text-xs py-2 rounded-lg font-semibold transition-colors">Precision Q&amp;A</button>
+        <button id="lens-research_summary" onclick="setTaskMode('research_summary')" class="lens-btn text-xs py-2 rounded-lg font-semibold transition-colors">Summary</button>
+        <button id="lens-executive_briefing" onclick="setTaskMode('executive_briefing')" class="lens-btn text-xs py-2 rounded-lg font-semibold transition-colors">Briefing</button>
+      </div>
+
+      <!-- Horizontally Scrollable Module Tabs -->
+      <nav class="flex gap-1.5 overflow-x-auto no-scrollbar whitespace-nowrap pt-0.5">
+        <button id="tab-learn" onclick="openTab('learn')" class="nav-btn text-xs px-3 py-2 rounded-lg font-semibold border transition-colors">1. Guided Labs</button>
+        <button id="tab-surprise" onclick="openTab('surprise')" class="nav-btn text-xs px-3 py-2 rounded-lg font-semibold border transition-colors">2. Data Surprise</button>
+        <button id="tab-tune" onclick="openTab('tune')" class="nav-btn text-xs px-3 py-2 rounded-lg font-semibold border transition-colors">3. Tune &amp; Decay</button>
+        <button id="tab-map" onclick="openTab('map')" class="nav-btn text-xs px-3 py-2 rounded-lg font-semibold border transition-colors">4. Quadrant &amp; Gist</button>
+        <button id="tab-echo" onclick="openTab('echo')" class="nav-btn text-xs px-3 py-2 rounded-lg font-semibold border transition-colors">5. Echo &amp; Drift</button>
+        <button id="tab-lab" onclick="openTab('lab')" class="nav-btn text-xs px-3 py-2 rounded-lg font-semibold border transition-colors">6. Pareto &amp; Diff</button>
+        <button id="tab-sleep" onclick="openTab('sleep')" class="nav-btn text-xs px-3 py-2 rounded-lg font-semibold border transition-colors">7. Sleep &amp; YAML</button>
+      </nav>
+    </header>
+
+    <main class="px-3 pt-3 space-y-3">
+      <!-- Live Guided Experiment Banner (appears when user taps an experiment) -->
+      <div id="lesson-banner" class="hidden rounded-xl border border-[var(--primary)] bg-[var(--card)] p-3 space-y-1.5">
+        <div class="flex items-start justify-between gap-2">
+          <div id="lesson-title" class="text-xs font-bold text-[var(--primary)]"></div>
+          <button onclick="dismissLesson()" class="text-xs text-[var(--muted-foreground)] px-1.5">✕</button>
+        </div>
+        <p id="lesson-body" class="text-xs text-[var(--foreground)] leading-relaxed"></p>
+      </div>
+
+      <!-- Compact 2x2 Mobile KPI Grid -->
+      <section class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-2.5">
+          <div class="text-xs text-[var(--muted-foreground)]">Memory Tiers</div>
+          <div id="kpi-tiers" class="text-sm font-bold font-mono tabular-nums mt-0.5">--</div>
+          <div id="kpi-tier-bar" class="h-1.5 rounded-full overflow-hidden flex mt-1.5 bg-[var(--secondary)]"></div>
+        </div>
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-2.5">
+          <div class="text-xs text-[var(--muted-foreground)]">Value Density</div>
+          <div class="flex items-baseline gap-1.5 mt-0.5">
+            <span id="kpi-vd-uplift" class="text-sm font-bold font-mono tabular-nums">--</span>
+            <span id="kpi-vd-raw" class="text-xs text-[var(--muted-foreground)] font-mono">--</span>
+          </div>
+          <div class="text-xs text-[var(--muted-foreground)] mt-0.5">vs Naive RAG</div>
+        </div>
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-2.5">
+          <div class="text-xs text-[var(--muted-foreground)]">Regret / Stale</div>
+          <div id="kpi-safety" class="text-sm font-bold font-mono tabular-nums mt-0.5">--</div>
+          <div id="kpi-echo-div" class="text-xs text-[var(--muted-foreground)] mt-0.5">Echo Div: --</div>
+        </div>
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-2.5">
+          <div class="text-xs text-[var(--muted-foreground)]">Index Tokens</div>
+          <div class="flex items-baseline gap-1.5 mt-0.5">
+            <span id="kpi-tok" class="text-sm font-bold font-mono tabular-nums">--</span>
+            <span id="kpi-tok-save" class="text-xs font-semibold text-[var(--success)]">--</span>
+          </div>
+          <div id="kpi-sb" class="text-xs text-[var(--muted-foreground)] mt-0.5">--</div>
+        </div>
+      </section>
+
+      <!-- ================= TAB 1: GUIDED INTERACTIVE LABS ================= -->
+      <section id="panel-learn" class="space-y-3">
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3.5 space-y-2">
+          <h2 class="text-sm font-bold">Start Here: 5 Tap-to-Run Experiments</h2>
+          <p class="text-xs text-[var(--muted-foreground)]">
+            Every experiment runs live against the exact 22 AI/Agents/ML arXiv papers &amp; blogs from <span class="font-mono">RSibo/agent-learning</span>. Tap any card to reconfigure the engine and jump right to the visual proof.
+          </p>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <button onclick="runExperiment('data_surprise')" class="text-left bg-[var(--card)] border border-[var(--primary)] active:scale-[0.99] rounded-xl p-3.5 space-y-1.5 transition sm:col-span-2">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-bold text-[var(--primary)]">NEW · DATA SURPRISE LAB</span>
+              <span class="text-xs px-2 py-0.5 rounded-full bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold">Open Surprise →</span>
+            </div>
+            <div class="text-sm font-semibold">Measure Exact Bits of Surprise Against Existing KB Data</div>
+            <p class="text-xs text-[var(--muted-foreground)]">Test a brand-new paper vs. a Zero-RAG recap blog against your 22 existing notes using Vector Semantic Distance, Shannon Excess Surprisal / KL-Divergence (bits), Net-New Claim Uniqueness, and an Arrival-Order timeline.</p>
+          </button>
+
+          <button onclick="runExperiment('sleeping_beauty')" class="text-left bg-[var(--card)] border border-[var(--border)] hover:border-[var(--primary)] active:scale-[0.99] rounded-xl p-3.5 space-y-1.5 transition">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-bold text-[var(--primary)]">LAB 1 · SLEEPING BEAUTIES</span>
+              <span class="text-xs px-2 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)]">Quadrant →</span>
+            </div>
+            <div class="text-sm font-semibold">Watch Naive LRU Kill Foundational Theory</div>
+            <p class="text-xs text-[var(--muted-foreground)]">Turn OFF the Sleeping Beauty Guardrail under tight thresholds and watch 2016–2019 ACT-R &amp; Submodular papers get archived—then flip it back ON to rescue them into Warm Gist.</p>
+          </button>
+
+          <button onclick="runExperiment('echo_collapse')" class="text-left bg-[var(--card)] border border-[var(--border)] hover:border-[var(--primary)] active:scale-[0.99] rounded-xl p-3.5 space-y-1.5 transition">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-bold text-[var(--warning)]">LAB 2 · ECHO MAGNETS</span>
+              <span class="text-xs px-2 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)]">Diff &amp; Echo →</span>
+            </div>
+            <div class="text-sm font-semibold">Evict Viral Blog Recaps of Zero-RAG &amp; PathRAG</div>
+            <p class="text-xs text-[var(--muted-foreground)]">See how 3 derivative recap blogs hijack Naive Cosine Top-5 on Q01/Q02—and how Canonical Anchor election + Value-Weighted MMR restores the primary arXiv papers.</p>
+          </button>
+
+          <button onclick="runExperiment('stale_supersession')" class="text-left bg-[var(--card)] border border-[var(--border)] hover:border-[var(--primary)] active:scale-[0.99] rounded-xl p-3.5 space-y-1.5 transition">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-bold text-[var(--error)]">LAB 3 · STALE LEAKAGE</span>
+              <span class="text-xs px-2 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)]">Drift Radar →</span>
+            </div>
+            <div class="text-sm font-semibold">Stop 2023 "4k Context" Claims in Executive Briefings</div>
+            <p class="text-xs text-[var(--muted-foreground)]">Inspect deterministic epistemic supersession edges damping 2021–2023 legacy claims to 0.15× in Briefing mode, keeping Temporal Accuracy at 100%.</p>
+          </button>
+
+          <button onclick="runExperiment('pareto_sweetspot')" class="text-left bg-[var(--card)] border border-[var(--border)] hover:border-[var(--primary)] active:scale-[0.99] rounded-xl p-3.5 space-y-1.5 transition">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-bold text-[var(--success)]">LAB 4 · PARETO FRONTIER</span>
+              <span class="text-xs px-2 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)]">Pareto Lab →</span>
+            </div>
+            <div class="text-sm font-semibold">Find the Optimal Retention Sweet Spot (100% → 15%)</div>
+            <p class="text-xs text-[var(--muted-foreground)]">Sweep active corpus retention down and discover where pruning noise boosts Value Density by +65% with 0% Regret Rate before cliffs appear.</p>
+          </button>
+        </div>
+
+        <!-- Quick Concept Cheat-Sheet -->
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3.5 space-y-2">
+          <h3 class="text-xs font-bold uppercase tracking-wide text-[var(--muted-foreground)]">6 Core Mechanisms in This Workbench</h3>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+            <div class="p-2.5 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+              <div class="font-semibold">1. Parametric Surprisal</div>
+              <div class="text-[var(--muted-foreground)] mt-0.5">Prune textbook prose the LLM already knows (<span class="font-mono">1 - Mastery</span>); keep empirical metrics Hot.</div>
+            </div>
+            <div class="p-2.5 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+              <div class="font-semibold">2. ACT-R Citation Decay</div>
+              <div class="text-[var(--muted-foreground)] mt-0.5">Power-law slow decay for theory; fast decay for news. Only <i>cited</i> chunks get reinforced.</div>
+            </div>
+            <div class="p-2.5 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+              <div class="font-semibold">3. Relevance-Gated EVoI</div>
+              <div class="text-[var(--muted-foreground)] mt-0.5"><span class="font-mono">P(rel|q) × ΔU / Tokens^α</span> prevents irrelevant high-authority papers from hijacking Q&amp;A.</div>
+            </div>
+            <div class="p-2.5 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+              <div class="font-semibold">4. Echo-Cluster Collapse</div>
+              <div class="text-[var(--muted-foreground)] mt-0.5">Elect 1 Canonical Anchor (primary paper &gt; survey &gt; blog); damp paraphrases via MMR.</div>
+            </div>
+            <div class="p-2.5 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+              <div class="font-semibold">5. Epistemic Supersession</div>
+              <div class="text-[var(--muted-foreground)] mt-0.5">Typed <span class="font-mono">supersedes</span> edges damp stale facts deterministically (0.15× in Briefings).</div>
+            </div>
+            <div class="p-2.5 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+              <div class="font-semibold">6. 4-Tier Soft Forgetting</div>
+              <div class="text-[var(--muted-foreground)] mt-0.5"><span class="font-mono">Hot → Warm Gist → Cold → Tombstone</span> with ≥95% numeric faithfulness &amp; full rollback.</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= TAB 2: TUNE WEIGHTS & DECAY SCULPTOR ================= -->
+      <section id="panel-tune" class="hidden space-y-3">
+        <!-- Weight Mixer Card -->
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3.5 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="text-sm font-bold">EVoI Weight Mixer (<span id="tune-mode-label" class="text-[var(--primary)]">Q&amp;A</span>)</h2>
+            <button onclick="resetModeWeights()" class="text-xs text-[var(--link)] font-medium">Reset mode</button>
+          </div>
+          <div class="space-y-2 text-xs">
+            <div>
+              <div class="flex justify-between"><span class="text-[var(--muted-foreground)]">Query Relevance (w_rel)</span><span id="v-w-rel" class="font-mono font-semibold">0.48</span></div>
+              <input id="s-w-rel" type="range" min="0.05" max="0.90" step="0.02" class="w-full accent-[var(--primary)]" oninput="onWeightChange()" />
+            </div>
+            <div>
+              <div class="flex justify-between"><span class="text-[var(--muted-foreground)]">Parametric Novelty (w_nov)</span><span id="v-w-nov" class="font-mono font-semibold">0.16</span></div>
+              <input id="s-w-nov" type="range" min="0" max="0.80" step="0.02" class="w-full accent-[var(--primary)]" oninput="onWeightChange()" />
+            </div>
+            <div>
+              <div class="flex justify-between"><span class="text-[var(--muted-foreground)]">Epistemic Authority (w_auth)</span><span id="v-w-auth" class="font-mono font-semibold">0.16</span></div>
+              <input id="s-w-auth" type="range" min="0" max="0.80" step="0.02" class="w-full accent-[var(--primary)]" oninput="onWeightChange()" />
+            </div>
+            <div>
+              <div class="flex justify-between"><span class="text-[var(--muted-foreground)]">Temporal Freshness (w_rec)</span><span id="v-w-rec" class="font-mono font-semibold">0.10</span></div>
+              <input id="s-w-rec" type="range" min="0" max="0.80" step="0.02" class="w-full accent-[var(--primary)]" oninput="onWeightChange()" />
+            </div>
+            <div>
+              <div class="flex justify-between"><span class="text-[var(--muted-foreground)]">Cited Utility EMA (w_util)</span><span id="v-w-util" class="font-mono font-semibold">0.10</span></div>
+              <input id="s-w-util" type="range" min="0" max="0.80" step="0.02" class="w-full accent-[var(--primary)]" oninput="onWeightChange()" />
+            </div>
+          </div>
+
+          <div class="pt-2 border-t border-[var(--border)] space-y-2 text-xs">
+            <div>
+              <div class="flex justify-between"><span class="text-[var(--muted-foreground)]">MMR Diversity λ (lower = broader)</span><span id="v-mmr" class="font-mono font-semibold">0.80</span></div>
+              <input id="s-mmr" type="range" min="0.20" max="1.00" step="0.05" class="w-full accent-[var(--chart-2)]" oninput="onPolicyChange()" />
+            </div>
+            <div>
+              <div class="flex justify-between"><span class="text-[var(--muted-foreground)]">Derivative Echo Multiplier</span><span id="v-deriv" class="font-mono font-semibold">0.45×</span></div>
+              <input id="s-deriv" type="range" min="0.10" max="1.00" step="0.05" class="w-full accent-[var(--warning)]" oninput="onPolicyChange()" />
+            </div>
+            <div>
+              <div class="flex justify-between"><span class="text-[var(--muted-foreground)]">Superseded Claim Multiplier</span><span id="v-super" class="font-mono font-semibold">0.25×</span></div>
+              <input id="s-super" type="range" min="0.05" max="1.00" step="0.05" class="w-full accent-[var(--error)]" oninput="onPolicyChange()" />
+            </div>
+            <div>
+              <div class="flex justify-between"><span class="text-[var(--muted-foreground)]">Hot → Warm Gist Cutoff</span><span id="v-hotcut" class="font-mono font-semibold">0.62</span></div>
+              <input id="s-hotcut" type="range" min="0.35" max="0.88" step="0.02" class="w-full accent-[var(--success)]" oninput="onPolicyChange()" />
+            </div>
+
+            <div class="pt-2 space-y-2.5 border-t border-[var(--border)]">
+              <label class="flex items-center justify-between gap-3 py-1 cursor-pointer">
+                <span class="font-medium">Sleeping Beauty Guardrail (Protect ≥ Warm)</span>
+                <input id="c-sb" type="checkbox" checked class="w-5 h-5 accent-[var(--primary)]" onchange="onPolicyChange()" />
+              </label>
+              <label class="flex items-center justify-between gap-3 py-1 cursor-pointer">
+                <span class="font-medium">Collapse Echo Clusters (Canonical Anchor)</span>
+                <input id="c-echo" type="checkbox" checked class="w-5 h-5 accent-[var(--primary)]" onchange="onPolicyChange()" />
+              </label>
+              <label class="flex items-center justify-between gap-3 py-1 cursor-pointer">
+                <span class="font-medium">Deterministic Supersession Damping</span>
+                <input id="c-super" type="checkbox" checked class="w-5 h-5 accent-[var(--primary)]" onchange="onPolicyChange()" />
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <!-- Decay Curve Sculptor -->
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3.5 space-y-3">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <h2 class="text-sm font-bold">ACT-R Decay Curve Sculptor</h2>
+            <div class="flex gap-1.5">
+              <button onclick="addCitationSpike()" class="text-xs px-2.5 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold active:scale-95">+ Cite Spike</button>
+              <button onclick="clearCitationSpikes()" class="text-xs px-2.5 py-1.5 rounded-lg border border-[var(--border)] font-medium">Clear</button>
+            </div>
+          </div>
+          <svg id="decay-svg" viewBox="0 0 360 155" class="w-full"></svg>
+          <div class="flex flex-wrap gap-3 text-xs text-[var(--muted-foreground)]">
+            <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full inline-block" style="background:var(--chart-4);"></span>Foundational</span>
+            <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full inline-block" style="background:var(--chart-1);"></span>Empirical</span>
+            <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full inline-block" style="background:var(--warning);"></span>Eng Blog</span>
+            <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full inline-block" style="background:var(--error);"></span>News/Recap</span>
+          </div>
+          <div class="space-y-2 text-xs pt-1">
+            <div>
+              <div class="flex justify-between"><span class="text-[var(--muted-foreground)]">Empirical Paper Half-Life</span><span id="v-hl-emp" class="font-mono font-semibold">730 d</span></div>
+              <input id="s-hl-emp" type="range" min="180" max="2500" step="30" class="w-full accent-[var(--chart-1)]" oninput="onDecayChange()" />
+            </div>
+            <div>
+              <div class="flex justify-between"><span class="text-[var(--muted-foreground)]">Engineering Blog Half-Life</span><span id="v-hl-eng" class="font-mono font-semibold">365 d</span></div>
+              <input id="s-hl-eng" type="range" min="60" max="1095" step="15" class="w-full accent-[var(--warning)]" oninput="onDecayChange()" />
+            </div>
+            <div>
+              <div class="flex justify-between"><span class="text-[var(--muted-foreground)]">News / Recap Blog Half-Life</span><span id="v-hl-news" class="font-mono font-semibold">90 d</span></div>
+              <input id="s-hl-news" type="range" min="15" max="365" step="15" class="w-full accent-[var(--error)]" oninput="onDecayChange()" />
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= TAB 3: 2D VALUE QUADRANT + SURPRISAL & GIST INSPECTOR ================= -->
+      <section id="panel-map" class="hidden space-y-3">
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 space-y-2">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <h2 class="text-sm font-bold">2D Value Landscape (Tap Any Dot)</h2>
+            <div class="flex items-center gap-2 text-xs">
+              <button id="btn-sim-util" onclick="toggleMatureUsage()" class="px-2.5 py-1 rounded-lg border border-[var(--border)] bg-[var(--background)] font-medium">Mode: Mature Usage</button>
+            </div>
+          </div>
+          <svg id="quadrant-svg" viewBox="0 0 360 275" class="w-full select-none"></svg>
+          <div class="flex flex-wrap gap-3 text-xs text-[var(--muted-foreground)] justify-center">
+            <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full inline-block" style="background:var(--success);"></span>Hot</span>
+            <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full inline-block" style="background:var(--warning);"></span>Warm Gist</span>
+            <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full inline-block" style="background:var(--chart-2);"></span>Cold</span>
+            <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full inline-block" style="background:var(--error);"></span>Tombstone</span>
+          </div>
+        </div>
+
+        <!-- Mobile Detail Sheet: Metadata + Actions + Surprisal Heatmap + Warm Gist -->
+        <div id="mobile-inspector" class="bg-[var(--card)] border border-[var(--primary)] rounded-xl p-3.5 space-y-3"></div>
+
+        <!-- Compact Tappable Corpus List -->
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="text-xs font-bold uppercase tracking-wide text-[var(--muted-foreground)]">All 22 Demo Vault Documents</h3>
+            <select id="tier-filter" onchange="renderMapAndList()" class="text-xs px-2 py-1 rounded-lg bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)]">
+              <option value="all">All Tiers</option>
+              <option value="hot">Tier 0: Hot</option>
+              <option value="warm_gist">Tier 1: Warm Gist</option>
+              <option value="cold">Tier 2: Cold</option>
+              <option value="tombstone">Tier 3: Tombstone</option>
+            </select>
+          </div>
+          <div id="mobile-doc-list" class="divide-y divide-[var(--border)]"></div>
+        </div>
+      </section>
+
+      <!-- ================= TAB 4: ECHO CLUSTERS & EPISTEMIC DRIFT RADAR ================= -->
+      <section id="panel-echo" class="hidden space-y-3">
+        <!-- Echo Cluster Inspector -->
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3.5 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="text-sm font-bold">Echo-Cluster &amp; Canonical Anchors</h2>
+            <span id="echo-summary-pill" class="text-xs font-mono px-2 py-0.5 rounded-full bg-[var(--secondary)]">--</span>
+          </div>
+          <div class="text-xs">
+            <div class="flex justify-between"><span class="text-[var(--muted-foreground)]">Echo Similarity Threshold (τ)</span><span id="v-tau" class="font-mono font-semibold">0.68</span></div>
+            <input id="s-tau" type="range" min="0.50" max="0.92" step="0.02" value="0.68" class="w-full accent-[var(--primary)]" oninput="onEchoTauChange()" />
+          </div>
+          <div id="echo-clusters-list" class="space-y-2.5"></div>
+        </div>
+
+        <!-- Epistemic Drift & Supersession Radar -->
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3.5 space-y-3">
+          <div>
+            <h2 class="text-sm font-bold">Epistemic Drift &amp; Supersession Radar</h2>
+            <p class="text-xs text-[var(--muted-foreground)] mt-0.5">Toggle verification on any <span class="font-mono">supersedes</span> edge and watch Stale-Fact Leakage &amp; Retrieval rankings respond immediately.</p>
+          </div>
+          <div id="drift-edges-list" class="space-y-2.5"></div>
+        </div>
+      </section>
+
+      <!-- ================= TAB 5: COUNTERFACTUAL PARETO LAB & RETRIEVAL DIFF ================= -->
+      <section id="panel-lab" class="hidden space-y-3">
+        <!-- Pareto Simulator -->
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3.5 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="text-sm font-bold">Counterfactual Pareto Frontier</h2>
+            <span id="pareto-cursor-badge" class="text-xs font-mono px-2 py-0.5 rounded-full bg-[var(--primary)] text-[var(--primary-foreground)]">Active: 100%</span>
+          </div>
+          <div class="text-xs">
+            <div class="flex justify-between"><span class="text-[var(--muted-foreground)]">What-If Active Corpus Retention</span><span id="v-ret-sweep" class="font-mono font-semibold">70% kept</span></div>
+            <input id="s-ret-sweep" type="range" min="15" max="100" step="5" value="70" class="w-full accent-[var(--primary)]" oninput="renderLab()" />
+          </div>
+          <svg id="pareto-svg" viewBox="0 0 360 165" class="w-full"></svg>
+          <div id="pareto-readout" class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs"></div>
+        </div>
+
+        <!-- Side-by-Side / Stacked Retrieval Diff -->
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3.5 space-y-3">
+          <div>
+            <h2 class="text-sm font-bold">Live Retrieval Diff (12 Golden Queries)</h2>
+            <p class="text-xs text-[var(--muted-foreground)] mt-0.5">Tap any Golden Query chip to compare Naive Cosine Top-5 vs. your EVoI + MMR policy.</p>
+          </div>
+          <div id="query-chips" class="flex gap-1.5 overflow-x-auto no-scrollbar whitespace-nowrap pb-1"></div>
+          <div class="p-2.5 rounded-lg bg-[var(--background)] border border-[var(--border)] space-y-1">
+            <div class="flex items-center justify-between gap-2 text-xs">
+              <span id="active-q-badge" class="font-mono font-bold text-[var(--primary)]">Q01</span>
+              <span id="diff-tok-compare" class="font-mono text-[var(--success)]">--</span>
+            </div>
+            <div id="active-q-text" class="text-xs font-medium leading-snug"></div>
+          </div>
+
+          <!-- Toggle pill on narrow iPhone, side-by-side on desktop -->
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div class="space-y-2">
+              <div class="text-xs font-bold uppercase tracking-wide text-[var(--muted-foreground)]">Naive RAG Top-5 (Unpruned)</div>
+              <div id="naive-cards" class="space-y-2"></div>
+            </div>
+            <div class="space-y-2">
+              <div class="text-xs font-bold uppercase tracking-wide text-[var(--primary)]">Your EVoI + MMR Policy</div>
+              <div id="policy-cards" class="space-y-2"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= TAB 6: SLEEP/DREAM DIGEST, SKILLS & LIVE YAML ================= -->
+      <section id="panel-sleep" class="hidden space-y-3">
+        <!-- Sleep / Dream Digest -->
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3.5 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="text-sm font-bold">Nightly Sleep / Dream Digest</h2>
+            <span class="text-xs px-2 py-0.5 rounded-full border border-[var(--warning)] text-[var(--warning)] font-semibold">HEURISTIC / OFFLINE</span>
+          </div>
+          <p class="text-xs text-[var(--muted-foreground)]">Cross-domain rehearsal linking Core Pillars and Sleeping Beauties so rare theoretical foundations never become isolated islands.</p>
+          <div id="dream-cards" class="space-y-2"></div>
+        </div>
+
+        <!-- Staged Procedural Skill Library -->
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3.5 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="text-sm font-bold">Procedural Skill Library (Staging)</h2>
+            <span id="skill-status-pill" class="text-xs px-2 py-0.5 rounded-full bg-[var(--secondary)] font-semibold">STAGED</span>
+          </div>
+          <div id="skill-card-box" class="space-y-2"></div>
+        </div>
+
+        <!-- Live Pluggable YAML Policy Export -->
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3.5 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h2 class="text-sm font-bold">Live Pluggable YAML Policy</h2>
+              <p class="text-xs text-[var(--muted-foreground)]">Drop into <span class="font-mono">RSibo/agent-learning/config/rag_value_policy.yaml</span></p>
+            </div>
+            <button id="copy-yaml-btn" onclick="copyYaml()" class="text-xs px-3 py-2 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold shrink-0 active:scale-95">Copy YAML</button>
+          </div>
+          <pre id="yaml-pre" class="bg-[var(--background)] border border-[var(--border)] rounded-lg p-3 text-xs font-mono overflow-x-auto leading-relaxed text-[var(--code-foreground)]"></pre>
+        </div>
+      </section>
+
+      <!-- ================= TAB: DATA SURPRISE (CORPUS UNIQUENESS & SHANNON BITS) ================= -->
+      <section id="panel-surprise" class="hidden space-y-3">
+        <!-- Concept Explainer + 3-Axis Formula Weight Mixer -->
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3.5 space-y-3">
+          <div class="flex items-start justify-between gap-2 flex-wrap">
+            <div>
+              <h2 class="text-sm font-bold">Corpus-Relative Data Surprise</h2>
+              <p class="text-xs text-[var(--muted-foreground)] mt-0.5">
+                How unique &amp; informative is an article <b>compared to what your KB already holds</b>? Combines Semantic Vector Distance, Shannon Excess Surprisal (<span class="font-mono">bits/tok</span>), and Net-New Claim Delta.
+              </p>
+            </div>
+            <span id="surp-summary-pill" class="text-xs font-mono px-2 py-0.5 rounded-full bg-[var(--secondary)]">--</span>
+          </div>
+          <div class="text-xs text-[var(--muted-foreground)] flex items-center gap-1.5">
+            <span class="inline-flex items-center justify-center w-4 h-4 rounded-full border border-[var(--border)] font-mono text-xs">i</span>
+            <span>Hover any measurement card (or tap <span class="font-semibold text-[var(--foreground)]">i</span>) for intuition &amp; calculation overview.</span>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+            <!-- 1. Semantic Distance -->
+            <div id="tip-wrap-sem" class="surprise-tip-wrap p-2.5 rounded-lg bg-[var(--background)] border border-[var(--border)] hover:border-[var(--primary)]/70 transition-colors">
+              <div class="flex items-center justify-between gap-1 font-medium">
+                <button type="button" onclick="toggleSurpriseTip('sem', event)" aria-describedby="tip-pop-sem" class="inline-flex items-center gap-1.5 text-left hover:text-[var(--primary)] transition-colors cursor-help">
+                  <span class="border-b border-dotted border-[var(--muted-foreground)]">1. Semantic Distance</span>
+                  <span class="inline-flex items-center justify-center w-4 h-4 rounded-full bg-[var(--secondary)] text-[var(--primary)] font-mono font-bold text-xs shrink-0">i</span>
+                </button>
+                <span id="v-sw-sem" class="font-mono text-[var(--primary)]">0.40</span>
+              </div>
+              <input id="s-sw-sem" type="range" min="0" max="1" step="0.05" value="0.40" class="w-full accent-[var(--primary)]" oninput="renderSurprise()" />
+              <div class="text-[var(--muted-foreground)] font-mono">1 - max_cos(c, D)</div>
+              <div id="tip-pop-sem" role="tooltip" class="surprise-popover left-0 w-full sm:w-80 rounded-xl bg-[var(--card)] border border-[var(--primary)] p-3 space-y-2 text-xs leading-relaxed">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="font-bold text-[var(--primary)]">1. Semantic Vector Distance</span>
+                  <button type="button" onclick="closeAllSurpriseTips(event)" class="surprise-tip-close px-1.5 py-0.5 rounded bg-[var(--secondary)] text-[var(--foreground)]">✕</button>
+                </div>
+                <div>
+                  <span class="font-semibold text-[var(--foreground)]">Intuition:</span>
+                  <span class="text-[var(--muted-foreground)]"> Measures how far this chunk sits in embedding space from the closest note already in your KB. High score = genuinely new topic neighborhood; low score = paraphrase or recap of an existing doc.</span>
+                </div>
+                <div class="p-2 rounded-lg bg-[var(--background)] border border-[var(--border)] space-y-1">
+                  <div class="font-semibold text-[var(--foreground)]">Calculation Overview</div>
+                  <div class="font-mono text-[var(--primary)]">S_sem = 1 − (0.80·nn_eff + 0.20·kNN3)</div>
+                  <ul class="list-disc pl-4 text-[var(--muted-foreground)] space-y-0.5">
+                    <li>Compares vectors strictly inside one <span class="font-mono">(provider, model, dims)</span> space against peer docs.</li>
+                    <li>Uses containment-aware overlap (<span class="font-mono">0.25·cos + 0.75·contain</span> when <span class="font-mono">cos ≥ 0.42</span>) so short recap blogs can't hide behind length differences.</li>
+                    <li>Excludes a canonical paper's own later recap blogs from penalizing the original source.</li>
+                  </ul>
+                </div>
+                <div class="text-[var(--muted-foreground)]">
+                  <span class="font-semibold text-[var(--foreground)]">Typical range:</span> New paper ~84–87% · Recap echo ~24–36%.
+                </div>
+              </div>
+            </div>
+
+            <!-- 2. Shannon Bits (KL) -->
+            <div id="tip-wrap-lex" class="surprise-tip-wrap p-2.5 rounded-lg bg-[var(--background)] border border-[var(--border)] hover:border-[var(--chart-4)]/70 transition-colors">
+              <div class="flex items-center justify-between gap-1 font-medium">
+                <button type="button" onclick="toggleSurpriseTip('lex', event)" aria-describedby="tip-pop-lex" class="inline-flex items-center gap-1.5 text-left hover:text-[var(--chart-4)] transition-colors cursor-help">
+                  <span class="border-b border-dotted border-[var(--muted-foreground)]">2. Shannon Bits (KL)</span>
+                  <span class="inline-flex items-center justify-center w-4 h-4 rounded-full bg-[var(--secondary)] text-[var(--chart-4)] font-mono font-bold text-xs shrink-0">i</span>
+                </button>
+                <span id="v-sw-lex" class="font-mono text-[var(--chart-4)]">0.30</span>
+              </div>
+              <input id="s-sw-lex" type="range" min="0" max="1" step="0.05" value="0.30" class="w-full accent-[var(--chart-4)]" oninput="renderSurprise()" />
+              <div class="text-[var(--muted-foreground)] font-mono">H(c||D) - H(D) + OOV</div>
+              <div id="tip-pop-lex" role="tooltip" class="surprise-popover left-0 sm:left-1/2 sm:-translate-x-1/2 w-full sm:w-80 rounded-xl bg-[var(--card)] border border-[var(--chart-4)] p-3 space-y-2 text-xs leading-relaxed">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="font-bold text-[var(--chart-4)]">2. Shannon Excess Surprisal (Bits)</span>
+                  <button type="button" onclick="closeAllSurpriseTips(event)" class="surprise-tip-close px-1.5 py-0.5 rounded bg-[var(--secondary)] text-[var(--foreground)]">✕</button>
+                </div>
+                <div>
+                  <span class="font-semibold text-[var(--foreground)]">Intuition:</span>
+                  <span class="text-[var(--muted-foreground)]"> Measures how many <i>extra bits of information</i> it takes to encode this note using your existing KB's word distribution. Unseen concepts carry high surprisal (<span class="font-mono">-log₂ P</span>); recycled buzzwords add near-zero bits.</span>
+                </div>
+                <div class="p-2 rounded-lg bg-[var(--background)] border border-[var(--border)] space-y-1">
+                  <div class="font-semibold text-[var(--foreground)]">Calculation Overview</div>
+                  <div class="font-mono text-[var(--chart-4)]">Excess = H(c||D) − H(D)</div>
+                  <div class="font-mono text-[var(--muted-foreground)]">S_lex = 0.55·norm(Excess) + 0.45·OOV</div>
+                  <ul class="list-disc pl-4 text-[var(--muted-foreground)] space-y-0.5">
+                    <li>Builds a leave-one-out Dirichlet-smoothed prior <span class="font-mono">P_D(w) = (cnt + 0.5)/(N + 0.5|V|)</span>.</li>
+                    <li>Subtracts baseline corpus entropy <span class="font-mono">H(D)</span> so scores stay length-invariant (raw KL inflates on very short texts).</li>
+                    <li>Blends excess bits/token with the unseen Out-of-Vocabulary (<span class="font-mono">OOV</span>) term ratio.</li>
+                  </ul>
+                </div>
+                <div class="text-[var(--muted-foreground)]">
+                  <span class="font-semibold text-[var(--foreground)]">Typical range:</span> <span class="font-mono">+1.5 to +2.0b</span> (new concepts) · <span class="font-mono">≤ 0.1b</span> (recap).
+                </div>
+              </div>
+            </div>
+
+            <!-- 3. Net-New Claims -->
+            <div id="tip-wrap-clm" class="surprise-tip-wrap p-2.5 rounded-lg bg-[var(--background)] border border-[var(--border)] hover:border-[var(--success)]/70 transition-colors">
+              <div class="flex items-center justify-between gap-1 font-medium">
+                <button type="button" onclick="toggleSurpriseTip('clm', event)" aria-describedby="tip-pop-clm" class="inline-flex items-center gap-1.5 text-left hover:text-[var(--success)] transition-colors cursor-help">
+                  <span class="border-b border-dotted border-[var(--muted-foreground)]">3. Net-New Claims</span>
+                  <span class="inline-flex items-center justify-center w-4 h-4 rounded-full bg-[var(--secondary)] text-[var(--success)] font-mono font-bold text-xs shrink-0">i</span>
+                </button>
+                <span id="v-sw-clm" class="font-mono text-[var(--success)]">0.30</span>
+              </div>
+              <input id="s-sw-clm" type="range" min="0" max="1" step="0.05" value="0.30" class="w-full accent-[var(--success)]" oninput="renderSurprise()" />
+              <div class="text-[var(--muted-foreground)] font-mono">|Facts(c) \ Prior|</div>
+              <div id="tip-pop-clm" role="tooltip" class="surprise-popover left-0 sm:left-auto sm:right-0 w-full sm:w-80 rounded-xl bg-[var(--card)] border border-[var(--success)] p-3 space-y-2 text-xs leading-relaxed">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="font-bold text-[var(--success)]">3. Net-New Claim &amp; Metric Delta</span>
+                  <button type="button" onclick="closeAllSurpriseTips(event)" class="surprise-tip-close px-1.5 py-0.5 rounded bg-[var(--secondary)] text-[var(--foreground)]">✕</button>
+                </div>
+                <div>
+                  <span class="font-semibold text-[var(--foreground)]">Intuition:</span>
+                  <span class="text-[var(--muted-foreground)]"> Checks whether an article introduces <i>genuinely new empirical results, benchmarks, or claims</i>—or just re-quotes numbers already captured from an earlier or higher-authority paper.</span>
+                </div>
+                <div class="p-2 rounded-lg bg-[var(--background)] border border-[var(--border)] space-y-1">
+                  <div class="font-semibold text-[var(--foreground)]">Calculation Overview</div>
+                  <div class="font-mono text-[var(--success)]">S_clm = |Claims(c) \ Prior| / |Claims(c)|</div>
+                  <ul class="list-disc pl-4 text-[var(--muted-foreground)] space-y-0.5">
+                    <li>Extracts claim signatures and normalized quantitative metrics (<span class="font-mono">%</span>, <span class="font-mono">x</span>, <span class="font-mono">ms</span>, token counts, thresholds).</li>
+                    <li>Compares strictly against earlier-published or higher-authority peer docs (<span class="font-mono">Prior</span>).</li>
+                    <li>Applies a <span class="font-mono">0.20×</span> damping penalty when a non-canonical note echoes only already-known numbers with zero new metrics.</li>
+                  </ul>
+                </div>
+                <div class="text-[var(--muted-foreground)]">
+                  <span class="font-semibold text-[var(--foreground)]">Typical range:</span> New empirical numbers ~95–100% · Repeated stats ~5–18%.
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Interactive Sandbox: Test Any New Incoming Article -->
+        <div class="bg-[var(--card)] border border-[var(--primary)] rounded-xl p-3.5 space-y-2.5">
+          <div>
+            <h2 class="text-sm font-bold text-[var(--primary)]">Test a New Incoming Article (Live Admission Gate)</h2>
+            <p class="text-xs text-[var(--muted-foreground)] mt-0.5">Tap a preset or paste your own abstract/excerpt to compute exact surprise bits against all 22 existing notes.</p>
+          </div>
+          <div class="flex flex-wrap gap-1.5">
+            <button onclick="applyMobileCandPreset('novel')" class="text-xs px-2.5 py-1.5 rounded-lg bg-[var(--secondary)] text-[var(--secondary-foreground)] font-semibold active:scale-95">Novel SAE Paper</button>
+            <button onclick="applyMobileCandPreset('echo')" class="text-xs px-2.5 py-1.5 rounded-lg bg-[var(--secondary)] text-[var(--secondary-foreground)] font-semibold active:scale-95">Zero-RAG Echo Blog</button>
+            <button onclick="applyMobileCandPreset('delta')" class="text-xs px-2.5 py-1.5 rounded-lg bg-[var(--secondary)] text-[var(--secondary-foreground)] font-semibold active:scale-95">Clinical Benchmark Delta</button>
+          </div>
+          <input id="m-cand-title" type="text" placeholder="Article title..." class="w-full text-xs px-3 py-2 rounded-lg bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)]" />
+          <textarea id="m-cand-text" rows="3" placeholder="Paste text to measure corpus surprise..." class="w-full text-xs p-2.5 rounded-lg bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)]"></textarea>
+          <button onclick="scoreMobileCandidate()" class="w-full text-xs py-2.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] font-bold active:scale-[0.99]">Calculate Corpus Surprise</button>
+          <div id="m-cand-output"></div>
+        </div>
+
+        <!-- Chronological Arrival-Order Bayesian Surprise Timeline -->
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3.5 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="text-sm font-bold">Arrival-Order Bayesian Surprise</h2>
+            <span class="text-xs text-[var(--muted-foreground)]">Tap any bar</span>
+          </div>
+          <p class="text-xs text-[var(--muted-foreground)]">Each article scored strictly against notes published <i>earlier</i>. Notice green spikes for novel ideas and red drops when derivative recaps arrive!</p>
+          <svg id="m-arrival-svg" viewBox="0 0 360 155" class="w-full select-none"></svg>
+        </div>
+
+        <!-- Selected Document Token-Level Shannon Bits Inspector -->
+        <div id="m-surprise-inspector" class="bg-[var(--card)] border border-[var(--primary)] rounded-xl p-3.5 space-y-2.5"></div>
+
+        <!-- Corpus Surprise Leaderboard -->
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="text-xs font-bold uppercase tracking-wide text-[var(--muted-foreground)]">Surprise Leaderboard (Most Unique → Most Redundant)</h3>
+          </div>
+          <div id="m-surprise-list" class="divide-y divide-[var(--border)]"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Mobile Toast -->
+  <div id="toast" class="hidden fixed left-1/2 -translate-x-1/2 bottom-4 z-50 px-4 py-2 rounded-full bg-[var(--card)] border border-[var(--primary)] text-xs font-semibold shadow-lg whitespace-nowrap"></div>
+
+  <script>
+    // Real exported dataset from RSibo/agent-learning/demo_vault (22 AI/Agents/ML notes + 12 Golden Queries)
+    const BUNDLE = {
+      chunks: [
+        { id:"actr_spaced_activation_memory_2016", short:"ACT-R 2016", t:"ACT-R Base-Level Activation and Spaced Retrieval Decay in Long-Term Memory", g:"foundational_paper", age:3753, tok:205, gtok:54, auth:1.0, nov:0.804, den:0.62, utilMature:0.12, gist:"[WARM GIST | ACT-R Base-Level Activation]\nThesis: Declarative memory accessibility follows power-law decay balanced by spaced utility reinforcement.\nMetrics: Outcome-only reinforcement cuts interference errors by 38.7%; power-law d ≈ 0.5 preserves structural theory.\nLimits: Requires verified outcome signals rather than raw retrieval counts.\nSource: https://arxiv.org/abs/1609.06104", faith:1.0, delta:100, spans:[
+          {t:"Reinforcing only verified outcome utility (u_i > 0) suppresses interference errors by 38.7% vs frequency-only exposure.", s:0.88, l:"high_surprisal"},
+          {t:"Power-law decay (d ≈ 0.5) preserves a long tail of high-prior foundational principles far longer than exponential decay.", s:0.78, l:"high_surprisal"},
+          {t:"ACT-R models human declarative memory accessibility through power-law decay balanced by spaced utility reinforcement.", s:0.32, l:"low_surprisal_filler"}
+        ]},
+        { id:"submodular_information_selection_2018", short:"Submod 2018", t:"Foundations of Submodular Information Maximization for Diverse Retrieval", g:"foundational_paper", age:3121, tok:214, gtok:56, auth:1.0, nov:0.97, den:0.68, utilMature:0.14, gist:"[WARM GIST | Submodular Information Maximization]\nThesis: Formalizes context assembly as monotone submodular maximization under a knapsack token budget.\nMetrics: Greedy Value-Weighted MMR achieves 63.2% (1-1/e) worst-case bound; token norm α∈[0.15,0.35] lifts claims/1k tok by +19.4%.\nLimits: Mixing raw cosine scores across incompatible vector models breaks monotonicity.\nSource: https://arxiv.org/abs/1806.04912", faith:1.0, delta:100, spans:[
+          {t:"Greedy Value-Weighted MMR achieves (1 - 1/e) ≈ 63.2% worst-case approximation ratio; token normalization yields +19.4% claims/1k tokens.", s:0.91, l:"high_surprisal"},
+          {t:"Mixing raw cosine scores across incompatible vector models breaks monotonicity guarantees.", s:0.82, l:"high_surprisal"},
+          {t:"In large-scale document retrieval, marginal utility exhibits diminishing returns when redundant passages are added.", s:0.30, l:"low_surprisal_filler"}
+        ]},
+        { id:"calibrated_evoi_decision_theory_2019", short:"EVoI 2019", t:"Expected Value of Information Under Finite Context and Attention Budgets", g:"foundational_paper", age:2609, tok:195, gtok:52, auth:1.0, nov:0.97, den:0.65, utilMature:0.52, gist:"[WARM GIST | Expected Value of Information]\nThesis: Derives task-aware EVoI per token for QA, Research Summaries, and Executive Briefings.\nMetrics: Precision QA w_rel≈0.48, λ≈0.80; Summaries λ≈0.55; Briefings penalize redundant commentary by 65%.\nLimits: Requires calibrated relevance probabilities P(relevant|q).\nSource: https://arxiv.org/abs/1911.03588", faith:1.0, delta:100, spans:[
+          {t:"EVoI(c|q,M) = P(relevant|q) * E[ΔU_M(c|S)] / (Tokens(c)^α + DistractionRisk(c)).", s:0.92, l:"high_surprisal"},
+          {t:"Executive briefings weight authority and freshness heavily while penalizing distraction risk by 65%.", s:0.80, l:"high_surprisal"},
+          {t:"Classical relevance ranking assumes every relevant document yields equal marginal decision benefit.", s:0.30, l:"low_surprisal_filler"}
+        ]},
+        { id:"arxiv_2511_zero_rag_mastery_pruning", short:"Zero-RAG", t:"Zero-RAG: Pruning Corpus Redundancy via LLM Mastery Scores", g:"empirical_paper", age:421, tok:218, gtok:55, auth:0.904, nov:0.97, den:0.74, utilMature:0.86, gist:"[WARM GIST | Zero-RAG: Mastery Pruning]\nThesis: Quantifies parametric redundancy via LLM Mastery-Score to prune textbook prose from active RAG indexes.\nMetrics: Pruning MasteryScore >= 0.85 cuts active index by 41.2% and improves multi-hop QA F1 by +6.8% (3.4x info gain).\nLimits: Mastery shifts when upgrading generator LLM; version-tag scores.\nSource: https://arxiv.org/abs/2511.00505", faith:1.0, delta:100, spans:[
+          {t:"Pruning passages with MasteryScore(c) >= 0.85 achieves a 41.2% active index reduction and +6.8% F1 gain on multi-hop QA.", s:0.94, l:"high_surprisal"},
+          {t:"High-surprisal empirical ablations provide 3.4x higher marginal information gain per token than generic tutorials.", s:0.84, l:"high_surprisal"},
+          {t:"External RAG corpora routinely store millions of tokens of foundational textbook explanations.", s:0.28, l:"low_surprisal_filler"}
+        ]},
+        { id:"arxiv_2603_pathrag_flow_pruning", short:"PathRAG", t:"PathRAG: Flow-Based Relational Path Pruning for Graph-Augmented RAG", g:"empirical_paper", age:291, tok:177, gtok:58, auth:0.931, nov:0.97, den:0.76, utilMature:0.82, gist:"[WARM GIST | PathRAG Flow Pruning]\nThesis: Uses flow-based relational path pruning over indexing graphs to eliminate flat-node redundancy.\nMetrics: Cuts retrieved context tokens by 53.4%, lifts faithfulness +9.1%, cuts conflation 44.0%, latency -37.8%.\nLimits: Graph extraction adds ~18% ingest compute; pair with sleep-time jobs.\nSource: https://arxiv.org/abs/2603.04026", faith:1.0, delta:100, spans:[
+          {t:"Flow-based path pruning reduces retrieved context tokens by 53.4% and improves answer faithfulness by +9.1%.", s:0.93, l:"high_surprisal"},
+          {t:"Graph extraction overhead adds ~18% ingest compute; best paired with offline sleep-time consolidation.", s:0.79, l:"high_surprisal"},
+          {t:"Graph-based RAG architectures frequently degrade when flat node retrieval injects relational redundancy.", s:0.32, l:"low_surprisal_filler"}
+        ]},
+        { id:"arxiv_2606_deterministic_freshness_supersession", short:"Freshness 26", t:"Don't Ask the LLM to Track Freshness: Deterministic Epistemic Supersession in RAG", g:"empirical_paper", age:213, tok:226, gtok:59, auth:0.90, nov:0.97, den:0.92, utilMature:0.84, gist:"[WARM GIST | Deterministic Supersession]\nThesis: Sidecar epistemic edges (supersedes/refutes) govern evolving facts before generation instead of prompting LLMs.\nMetrics: Cuts stale-fact leakage from 28.4% to 2.1% (97.9% Temporal Accuracy) using 0.15x/0.25x/0.70x damping.\nLimits: Auto conflict detection has ~11% false positives; verify via Drift Radar.\nSource: https://arxiv.org/abs/2606.01435", faith:1.0, delta:100, spans:[
+          {t:"Deterministic supersession cuts stale-fact leakage from 28.4% down to 2.1% (97.9% Temporal Accuracy).", s:0.95, l:"high_surprisal"},
+          {t:"Apply deterministic damping: 0.15x Executive Briefings, 0.25x QA, 0.70x historical Research Summaries.", s:0.85, l:"high_surprisal"},
+          {t:"Prompting an LLM to resolve conflicting timestamps inside retrieved context fails reliably.", s:0.34, l:"low_surprisal_filler"}
+        ]},
+        { id:"arxiv_2604_memory_metabolism_gist", short:"Metabolism", t:"Memory as Metabolism: Four-Tier Soft Forgetting and Cognitive Gist Consolidation", g:"empirical_paper", age:261, tok:244, gtok:58, auth:0.903, nov:0.97, den:0.78, utilMature:0.79, gist:"[WARM GIST | Memory as Metabolism]\nThesis: Frames RAG maintenance as 4-tier soft forgetting (Hot, Warm Gist, Cold Archive, Reversible Tombstone).\nMetrics: Tier 0→1 cuts token footprint 61.8%, holds 96.4% numeric faithfulness, Regret Rate 1.9%.\nLimits: Unconstrained LLM summarization drops ~14% of numeric bounds without >=0.95 faithfulness gate.\nSource: https://arxiv.org/abs/2604.12034", faith:1.0, delta:100, spans:[
+          {t:"Tier 0 -> Tier 1 consolidation cuts active token footprint by 61.8% while maintaining 96.4% numeric faithfulness and 1.9% Regret Rate.", s:0.95, l:"high_surprisal"},
+          {t:"Unconstrained LLM summarization drops ~14% of numeric bounds unless guarded by a >= 0.95 Gist Faithfulness Gate.", s:0.84, l:"high_surprisal"},
+          {t:"Hard deleting aging documents from an agent knowledge base introduces irreversible regret.", s:0.30, l:"low_surprisal_filler"}
+        ]},
+        { id:"arxiv_2607_skill_kd_procedural_agents", short:"SKILL-KD", t:"SKILL-KD: Contrastive Distillation of Agent Trajectories into Procedural Skill Libraries", g:"empirical_paper", age:164, tok:202, gtok:56, auth:0.899, nov:0.97, den:0.72, utilMature:0.76, gist:"[WARM GIST | SKILL-KD Procedural Skills]\nThesis: Pairs sleep-time dreaming with contrastive trajectory distillation into reusable markdown skill cards.\nMetrics: Lifts multi-step success from 58.2% to 74.6%; ablating dreaming drops recall from 49.1% to 36.4%.\nLimits: Stage skills for human review before promotion to prevent brittle heuristics.\nSource: https://arxiv.org/abs/2607.28048", faith:1.0, delta:100, spans:[
+          {t:"Pairing offline Dreaming with skill induction lifts multi-step agent benchmark success from 58.2% to 74.6%.", s:0.94, l:"high_surprisal"},
+          {t:"Ablating the offline dreaming phase causes cross-document fact recall accuracy to drop from 49.1% to 36.4%.", s:0.88, l:"high_surprisal"},
+          {t:"Declarative RAG retrieval supplies factual passages, yet agents rediscover workflows from scratch.", s:0.31, l:"low_surprisal_filler"}
+        ]},
+        { id:"arxiv_2510_guide_rag_curated_evidence", short:"Guide-RAG", t:"Guide-RAG: Evidence-Driven Corpus Curation vs. Unfiltered Primary Literature Dumps", g:"empirical_paper", age:439, tok:161, gtok:53, auth:0.897, nov:0.845, den:0.68, utilMature:0.72, gist:"[WARM GIST | Guide-RAG Curation]\nThesis: Curated reviews + primary papers beat unfiltered literature dumps for decision-oriented synthesis.\nMetrics: +14.3% executive clarity, +11.2% citation faithfulness; NMR drops from 0.64 to 0.29.\nLimits: Requires task-aware routing between reviews and fine chunks.\nSource: https://arxiv.org/abs/2510.15782", faith:1.0, delta:100, spans:[
+          {t:"Curated reviews + primary papers outperform unfiltered dumps by +14.3% executive clarity and +11.2% citation faithfulness.", s:0.91, l:"high_surprisal"},
+          {t:"Unfiltered corpora suffer Noise Magnet Ratios of 0.64 vs 0.29 after curation.", s:0.83, l:"high_surprisal"},
+          {t:"Adding every available preprint and blog post into a flat RAG vector index degrades synthesis.", s:0.30, l:"low_surprisal_filler"}
+        ]},
+        { id:"arxiv_2512_negative_results_naive_lru", short:"Neg LRU", t:"Negative Results on Naive LRU Cache Eviction in Research RAG Knowledge Bases", g:"empirical_paper", age:386, tok:187, gtok:57, auth:0.925, nov:0.97, den:0.88, utilMature:0.15, gist:"[WARM GIST | Negative Results on Naive LRU]\nThesis: Recency-only or retrieval-count eviction destroys long-tail scientific proofs (Sleeping Beauties).\nMetrics: Naive LRU evicts 31.5% of foundational proofs (24.8% Regret); Sleeping Beauty guardrail cuts Regret to 2.7%.\nLimits: Needs 8% cold-start exploration budget so new papers get discovered.\nSource: https://arxiv.org/abs/2512.19842", faith:1.0, delta:100, spans:[
+          {t:"Naive LRU eviction demotes 31.5% of rarely queried foundational proofs within 180 days, driving Regret Rate to 24.8%.", s:0.95, l:"high_surprisal"},
+          {t:"Enforcing a Sleeping Beauty Guardrail (auth>=0.80, novelty>=0.70) + 8% exploration cuts Regret from 24.8% to 2.7%.", s:0.90, l:"high_surprisal"},
+          {t:"Borrowing LRU eviction policies from web caching appears attractive for controlling vector index growth.", s:0.30, l:"low_surprisal_filler"}
+        ]},
+        { id:"arxiv_2104_early_dense_retrieval_benchmark", short:"DPR 2021", t:"Early Dense Passage Retrieval under Fixed 4k Context Windows (2021 Baseline)", g:"empirical_paper", age:2088, tok:136, gtok:49, auth:0.82, nov:0.34, den:0.25, utilMature:0.22, gist:"[WARM GIST | Legacy 2021 DPR Baseline]\nThesis: Evaluates 2021 bi-encoder dense retrieval under fixed 4k context windows (superseded).\nMetrics: Hard-caps retrieval at top-3 flat cosine chunks.\nLimits: Superseded by 2026 supersession and tiered metabolism work.\nSource: https://arxiv.org/abs/2104.01920", faith:1.0, delta:100, spans:[
+          {t:"Legacy Recommendations (Superseded): hard-cap retrieval at top-3 flat chunks with pure cosine similarity.", s:0.44, l:"medium"},
+          {t:"Tracking freshness via prompt instructions alone is sufficient for slowly changing static corpora.", s:0.26, l:"low_surprisal_filler"}
+        ]},
+        { id:"arxiv_2505_rethinking_agent_memory_taxonomy", short:"Taxonomy 25", t:"Rethinking Memory in AI Agents: Taxonomy, Operations, and Long-Term Management", g:"survey_review", age:582, tok:156, gtok:45, auth:0.96, nov:0.64, den:0.48, utilMature:0.68, gist:"[WARM GIST | Agent Memory Taxonomy]\nThesis: Unifies parametric, contextual-unstructured, and contextual-structured agent memory across 6 lifecycle ops.\nMetrics: Classifies 6 core operations spanning management and utilization.\nLimits: Instrument citation attribution before automating forgetting.\nSource: https://arxiv.org/abs/2505.00675", faith:1.0, delta:100, spans:[
+          {t:"Effective long-term memory pairs active compression (semantic gists) with reversible forgetting tiers.", s:0.74, l:"high_surprisal"},
+          {t:"Instrumenting citation-in-output attribution before turning on forgetting is essential to measure NMR.", s:0.70, l:"high_surprisal"},
+          {t:"We unify recent literature on LLM agent memory across three representations.", s:0.30, l:"low_surprisal_filler"}
+        ]},
+        { id:"arxiv_2602_agent_memory_evolution_survey", short:"Survey 2026", t:"State of AI Agent Memory 2026: Meta-Analysis of 3,283 Papers on Forgetting and Admission Control", g:"survey_review", age:311, tok:186, gtok:55, auth:0.988, nov:0.86, den:0.82, utilMature:0.88, gist:"[WARM GIST | State of Agent Memory 2026]\nThesis: Meta-analysis of 3,283 memory papers showing shift to governed memory metabolism and admission control.\nMetrics: Staleness justifies forgetting 2.5x vs chance (cost 1.35x); admission control jumped 1.9% → 10.2%; VD +28–42%.\nLimits: Unrestricted append-only growth compounds multi-turn agent errors.\nSource: https://arxiv.org/abs/2602.15895", faith:1.0, delta:100, spans:[
+          {t:"Across 3,283 papers, forgetting is justified by stale/superseded facts 2.5x more often than chance (vs 1.35x for cost).", s:0.95, l:"high_surprisal"},
+          {t:"Admission control jumped from 1.9% of papers in 2024 to 10.2% in 2026; soft forgetting lifts Value Density +28% to +42%.", s:0.91, l:"high_surprisal"},
+          {t:"A systematic meta-analysis reveals a shift away from append-only RAG.", s:0.30, l:"low_surprisal_filler"}
+        ]},
+        { id:"hybrid_fts5_mmr_production_lessons_2026", short:"FTS5+MRL", t:"Production Hybrid Search Lessons: SQLite FTS5 BM25, MRL Embeddings, and Space Isolation", g:"engineering_blog", age:134, tok:214, gtok:54, auth:0.76, nov:0.84, den:0.70, utilMature:0.74, gist:"[WARM GIST | Hybrid FTS5 + MRL Lessons]\nThesis: Production practices for SQLite FTS5 BM25, L2-normalized MRL embeddings, and strict space isolation.\nMetrics: Tag vectors (provider, model, dims); never mix raw cosines across spaces—use RRF ranks; single-item RPC fan-out.\nLimits: Switching embedding providers requires re-index or RRF-only fallback.\nSource: https://eng-notes.example.org/hybrid-fts5-mmr-2026", faith:1.0, delta:100, spans:[
+          {t:"When truncating MRL embeddings (gemini-embedding-2 at 768/1536d), apply explicit L2 normalization and single-item concurrent RPC fan-out.", s:0.90, l:"high_surprisal"},
+          {t:"Tag every cached vector with (provider, model, dims); never mix raw cosines across providers—fuse via RRF ranks only.", s:0.88, l:"high_surprisal"},
+          {t:"SQLite FTS5 BM25 paired with hashed n-gram TF-IDF gives a lightweight zero-key local baseline.", s:0.55, l:"medium"}
+        ]},
+        { id:"postmortem_echo_blogs_corrupted_briefings_2026", short:"Echo Postm", t:"Postmortem: How 19 Paraphrased AI Blogs Hijacked Our Executive Briefing RAG", g:"engineering_blog", age:96, tok:213, gtok:56, auth:0.74, nov:0.94, den:0.75, utilMature:0.77, gist:"[WARM GIST | Echo Blogs Postmortem]\nThesis: 19 derivative blogs paraphrasing one viral paper captured 7/10 cosine slots and distorted briefings.\nMetrics: Canonical clustering + 0.35x briefing echo damping pushed Echo Diversity from 0.40 to 0.95 and halved NMR.\nLimits: Requires offline echo clustering and genre authority priors.\nSource: https://eng-notes.example.org/postmortem-echo-blogs-2026", faith:1.0, delta:100, spans:[
+          {t:"19 derivative blog posts paraphrasing one viral paper captured 7 of the top-10 cosine retrieval slots.", s:0.92, l:"high_surprisal"},
+          {t:"Soft-penalizing derivative echoes by 0.35x in Executive Briefings pushed Echo Diversity from 0.40 to 0.95 and cut NMR in half.", s:0.89, l:"high_surprisal"},
+          {t:"Blog writers pack titles with high-frequency query keywords.", s:0.36, l:"low_surprisal_filler"}
+        ]},
+        { id:"deprecated_2023_chunk_size_heuristics", short:"2023 Chunks", t:"2023 RAG Chunk Size Tips: Why 4k Context Caps Everything and Raw Cosine Mixing Works", g:"engineering_blog", age:1329, tok:91, gtok:48, auth:0.45, nov:0.24, den:0.22, utilMature:0.18, gist:"[WARM GIST | Outdated 2023 Chunk Tips]\nThesis: Outdated 2023 advice recommending top-3 chunks and raw cosine mixing across models.\nMetrics: Fixed 4k context limit; never prune old vectors.\nLimits: Superseded by 2026 MRL space isolation and metabolism.\nSource: https://eng-notes.example.org/chunk-size-2023", faith:1.0, delta:100, spans:[
+          {t:"Outdated 2023 Heuristics: blending raw cosine similarity scores directly between OpenAI ada-002 and local TF-IDF.", s:0.35, l:"low_surprisal_filler"},
+          {t:"We also advised never pruning or consolidating old documents because vector storage was cheap.", s:0.24, l:"low_surprisal_filler"}
+        ]},
+        { id:"intro_cosine_similarity_numpy_tutorial_2022", short:"RAG 101", t:"What Is RAG? Beginner's Guide to Embeddings and Cosine Similarity in Python", g:"engineering_blog", age:1506, tok:140, gtok:41, auth:0.38, nov:0.06, den:0.08, utilMature:0.62, gist:"[WARM GIST | Intro RAG Tutorial]\nThesis: Basic textbook definition of RAG chunking, embeddings, and dot products.\nMetrics: Qualitative basics (94% LLM parametric mastery).\nLimits: High parametric redundancy—prime compression/forgetting target.\nSource: https://eng-notes.example.org/intro-rag-cosine-2022", faith:1.0, delta:100, spans:[
+          {t:"Retrieval-Augmented Generation (RAG) is a popular technique that connects an LLM to an external database.", s:0.05, l:"low_surprisal_filler"},
+          {t:"First, you split your text into chunks. Next, you convert each chunk into a numerical vector.", s:0.05, l:"low_surprisal_filler"},
+          {t:"This introductory overview covers basic concepts that every modern LLM already knows well.", s:0.05, l:"low_surprisal_filler"}
+        ]},
+        { id:"recap_zero_rag_mastery_pruning_hype", short:"Echo:Zero1", t:"10 Mind-Blowing RAG Pruning Tricks: Zero-RAG Mastery Score Explained!", g:"news_commentary_blog", age:406, tok:104, gtok:49, auth:0.28, nov:0.18, den:0.34, utilMature:0.78, gist:"[WARM GIST | Derivative Recap: Zero-RAG]\nThesis: Third-party clickbait summary repeating Zero-RAG abstract.\nMetrics: Repeats 41.2% reduction and +6.8% F1 (Unique Delta: 22.4%).\nLimits: Derivative echo of primary paper arxiv_2511_zero_rag_mastery_pruning.\nSource: https://ai-buzz.example.org/zero-rag-tricks", faith:1.0, delta:22.4, spans:[
+          {t:"10 Mind-Blowing RAG Pruning Tricks: Zero-RAG Mastery Score Explained!", s:0.08, l:"low_surprisal_filler"},
+          {t:"This exciting recap summarizes the Zero-RAG paper for busy readers!", s:0.05, l:"low_surprisal_filler"},
+          {t:"Repeats: Mastery-Score >= 0.85 achieves 41.2% active index reduction and +6.8% F1 gain.", s:0.52, l:"medium"}
+        ]},
+        { id:"explainer_zero_rag_llm_pruning_summary", short:"Echo:Zero2", t:"Why Zero-RAG LLM Mastery Score Pruning Changes Everything (Quick Summary)", g:"news_commentary_blog", age:401, tok:98, gtok:47, auth:0.26, nov:0.15, den:0.24, utilMature:0.75, gist:"[WARM GIST | Derivative Digest: Zero-RAG]\nThesis: Newsletter digest repeating Zero-RAG abstract verbatim.\nMetrics: Repeats 41.2% reduction and +6.8% F1 (Unique Delta: 18.0%).\nLimits: Derivative echo; zero new experimental evidence.\nSource: https://ai-digest.example.org/zero-rag-summary", faith:1.0, delta:18.0, spans:[
+          {t:"Why Zero-RAG LLM Mastery Score Pruning Changes Everything (Quick Summary)", s:0.05, l:"low_surprisal_filler"},
+          {t:"Don't forget to subscribe to our weekly AI newsletter!", s:0.05, l:"low_surprisal_filler"},
+          {t:"Repeats 41.2% active index reduction and +6.8% F1 gain from Zero-RAG.", s:0.48, l:"medium"}
+        ]},
+        { id:"quick_take_pathrag_graph_pruning", short:"Echo:Path", t:"Quick Explainer: How PathRAG Flow-Based Graph Pruning Cuts Context Tokens", g:"news_commentary_blog", age:277, tok:86, gtok:45, auth:0.30, nov:0.22, den:0.32, utilMature:0.72, gist:"[WARM GIST | Derivative Explainer: PathRAG]\nThesis: Short paraphrase of PathRAG flow-pruning abstract.\nMetrics: Repeats 53.4% token cut and +9.1% faithfulness (Unique Delta: 6.7%).\nLimits: Derivative echo of arxiv_2603_pathrag_flow_pruning.\nSource: https://ai-buzz.example.org/pathrag-explainer", faith:1.0, delta:6.7, spans:[
+          {t:"Quick Explainer: How PathRAG Flow-Based Graph Pruning Cuts Context Tokens", s:0.14, l:"low_surprisal_filler"},
+          {t:"Repeats: reduces retrieved context tokens by 53.4% and improves faithfulness by +9.1%.", s:0.55, l:"medium"}
+        ]},
+        { id:"rehash_deterministic_freshness_rag_2026", short:"Echo:Fresh", t:"Another Take on RAG Freshness: Why Deterministic Supersession Beats Prompting", g:"news_commentary_blog", age:199, tok:82, gtok:44, auth:0.29, nov:0.28, den:0.35, utilMature:0.69, gist:"[WARM GIST | Derivative Rehash: Freshness]\nThesis: Blog paraphrase of deterministic supersession paper.\nMetrics: Repeats 28.4% -> 2.1% leakage cut (Unique Delta: 11.6%).\nLimits: Derivative echo of arxiv_2606_deterministic_freshness_supersession.\nSource: https://ai-digest.example.org/freshness-supersession-rehash", faith:1.0, delta:11.6, spans:[
+          {t:"Another Take on RAG Freshness: Why Deterministic Supersession Beats Prompting", s:0.06, l:"low_surprisal_filler"},
+          {t:"Repeats: deterministic epistemic supersession cuts stale-fact leakage from 28.4% to 2.1%.", s:0.58, l:"medium"}
+        ]},
+        { id:"hot_take_4k_context_rag_dead_2023", short:"HotTake 23", t:"Hot Take (2023): Why 4k Context Windows Make Long-Term RAG Memory Impossible", g:"news_commentary_blog", age:1397, tok:66, gtok:42, auth:0.22, nov:0.14, den:0.18, utilMature:0.10, gist:"[WARM GIST | Stale 2023 Hot Take]\nThesis: Outdated opinion claiming 4k windows prevent briefings and tiered memory.\nMetrics: Fixed 4,096-token ceiling (refuted).\nLimits: Superseded stale commentary; prime Cold/Tombstone candidate.\nSource: https://ai-buzz.example.org/4k-rag-hot-take-2023", faith:1.0, delta:100, spans:[
+          {t:"Hot Take (2023): Why 4k Context Windows Make Long-Term RAG Memory Impossible", s:0.10, l:"low_surprisal_filler"},
+          {t:"Top-3 cosine chunks are the permanent ceiling, and memory consolidation will never be needed.", s:0.18, l:"low_surprisal_filler"}
+        ]}
+      ],
+      pairEcho: {
+        "arxiv_2511_zero_rag_mastery_pruning|explainer_zero_rag_llm_pruning_summary": 0.662,
+        "arxiv_2511_zero_rag_mastery_pruning|recap_zero_rag_mastery_pruning_hype": 0.721,
+        "explainer_zero_rag_llm_pruning_summary|recap_zero_rag_mastery_pruning_hype": 0.667,
+        "arxiv_2603_pathrag_flow_pruning|quick_take_pathrag_graph_pruning": 0.848,
+        "arxiv_2606_deterministic_freshness_supersession|rehash_deterministic_freshness_rag_2026": 0.832
+      },
+      edges: [
+        { id:"e1", src:"arxiv_2604_memory_metabolism_gist", tgt:"arxiv_2104_early_dense_retrieval_benchmark", rel:"supersedes", conf:1.0, verified:true, rationale:"Explicit frontmatter `supersedes` — 4-tier metabolism refutes 2021 fixed 4k / top-3 ceiling." },
+        { id:"e2", src:"arxiv_2606_deterministic_freshness_supersession", tgt:"arxiv_2104_early_dense_retrieval_benchmark", rel:"supersedes", conf:1.0, verified:true, rationale:"Explicit frontmatter `supersedes` — deterministic provenance edges replace prompt-only freshness." },
+        { id:"e3", src:"arxiv_2606_deterministic_freshness_supersession", tgt:"deprecated_2023_chunk_size_heuristics", rel:"supersedes", conf:1.0, verified:true, rationale:"Explicit frontmatter `supersedes` — replaces 2023 raw cosine mixing & no-pruning advice." },
+        { id:"e4", src:"arxiv_2606_deterministic_freshness_supersession", tgt:"hot_take_4k_context_rag_dead_2023", rel:"supersedes", conf:1.0, verified:true, rationale:"Explicit frontmatter `supersedes` — refutes 2023 4k-context impossibility hot take." }
+      ],
+      queries: [
+        { id:"Q01", mode:"qa", q:"How does LLM Mastery-Score pruning reduce RAG corpus redundancy and what F1 improvement did Zero-RAG report?", crit:["arxiv_2511_zero_rag_mastery_pruning"], facts:["41.2%","+6.8%"], ts:false, stale:[], rel:{arxiv_2511_zero_rag_mastery_pruning:0.695, explainer_zero_rag_llm_pruning_summary:0.639, recap_zero_rag_mastery_pruning_hype:0.593, quick_take_pathrag_graph_pruning:0.542, postmortem_echo_blogs_corrupted_briefings_2026:0.513, arxiv_2603_pathrag_flow_pruning:0.492, intro_cosine_similarity_numpy_tutorial_2022:0.396, arxiv_2510_guide_rag_curated_evidence:0.381, hybrid_fts5_mmr_production_lessons_2026:0.366}, hits:{arxiv_2511_zero_rag_mastery_pruning:[0,1], explainer_zero_rag_llm_pruning_summary:[0,1], recap_zero_rag_mastery_pruning_hype:[0,1]} },
+        { id:"Q02", mode:"qa", q:"How does PathRAG prune redundant graph context and how much context token reduction does flow-based pruning achieve?", crit:["arxiv_2603_pathrag_flow_pruning"], facts:["53.4%","+9.1%"], ts:false, stale:[], rel:{quick_take_pathrag_graph_pruning:0.655, arxiv_2603_pathrag_flow_pruning:0.573, recap_zero_rag_mastery_pruning_hype:0.533, explainer_zero_rag_llm_pruning_summary:0.479, arxiv_2511_zero_rag_mastery_pruning:0.467, arxiv_2606_deterministic_freshness_supersession:0.398, postmortem_echo_blogs_corrupted_briefings_2026:0.391, hot_take_4k_context_rag_dead_2023:0.367}, hits:{arxiv_2603_pathrag_flow_pruning:[0,1], quick_take_pathrag_graph_pruning:[0,1]} },
+        { id:"Q03", mode:"qa", q:"Why do deterministic epistemic supersession edges outperform asking the LLM to track freshness, and what stale-fact leakage reduction was measured?", crit:["arxiv_2606_deterministic_freshness_supersession"], facts:["28.4%","2.1%"], ts:true, stale:["arxiv_2104_early_dense_retrieval_benchmark","deprecated_2023_chunk_size_heuristics","hot_take_4k_context_rag_dead_2023"], rel:{arxiv_2606_deterministic_freshness_supersession:0.725, rehash_deterministic_freshness_rag_2026:0.663, hot_take_4k_context_rag_dead_2023:0.423, deprecated_2023_chunk_size_heuristics:0.402, calibrated_evoi_decision_theory_2019:0.400, arxiv_2602_agent_memory_evolution_survey:0.388, arxiv_2104_early_dense_retrieval_benchmark:0.317}, hits:{arxiv_2606_deterministic_freshness_supersession:[0,1], rehash_deterministic_freshness_rag_2026:[0,1]} },
+        { id:"Q04", mode:"qa", q:"How does Memory as Metabolism structure 4-tier soft forgetting and what numeric faithfulness did Warm Gist cards maintain?", crit:["arxiv_2604_memory_metabolism_gist"], facts:["96.4%","Warm"], ts:true, stale:["arxiv_2104_early_dense_retrieval_benchmark","hot_take_4k_context_rag_dead_2023"], rel:{arxiv_2604_memory_metabolism_gist:0.689, arxiv_2602_agent_memory_evolution_survey:0.575, arxiv_2505_rethinking_agent_memory_taxonomy:0.475, quick_take_pathrag_graph_pruning:0.437, actr_spaced_activation_memory_2016:0.414, hot_take_4k_context_rag_dead_2023:0.369, arxiv_2603_pathrag_flow_pruning:0.367}, hits:{arxiv_2604_memory_metabolism_gist:[0,1], arxiv_2512_negative_results_naive_lru:[1], arxiv_2104_early_dense_retrieval_benchmark:[1]} },
+        { id:"Q05", mode:"qa", q:"How should Matryoshka embeddings and SQLite FTS5 BM25 be isolated when switching embedding providers?", crit:["hybrid_fts5_mmr_production_lessons_2026"], facts:["RRF","L2"], ts:true, stale:["deprecated_2023_chunk_size_heuristics"], rel:{hybrid_fts5_mmr_production_lessons_2026:0.704, intro_cosine_similarity_numpy_tutorial_2022:0.493, arxiv_2511_zero_rag_mastery_pruning:0.448, arxiv_2607_skill_kd_procedural_agents:0.403, submodular_information_selection_2018:0.392, arxiv_2104_early_dense_retrieval_benchmark:0.353}, hits:{hybrid_fts5_mmr_production_lessons_2026:[0,1]} },
+        { id:"Q06", mode:"qa", q:"Why does naive LRU cache eviction fail in research RAG knowledge bases?", crit:["arxiv_2512_negative_results_naive_lru"], facts:["31.5%","Sleeping"], ts:false, stale:[], rel:{arxiv_2512_negative_results_naive_lru:0.761, arxiv_2607_skill_kd_procedural_agents:0.522, hot_take_4k_context_rag_dead_2023:0.460, arxiv_2104_early_dense_retrieval_benchmark:0.434, quick_take_pathrag_graph_pruning:0.412, postmortem_echo_blogs_corrupted_briefings_2026:0.406}, hits:{arxiv_2512_negative_results_naive_lru:[0,1]} },
+        { id:"Q07", mode:"research_summary", q:"Synthesize theoretical foundations for submodular diversity selection, ACT-R spaced activation decay, and EVoI token budgeting in agent memory.", crit:["submodular_information_selection_2018","actr_spaced_activation_memory_2016","calibrated_evoi_decision_theory_2019"], facts:["submodular","ACT-R","EVoI"], ts:false, stale:[], rel:{actr_spaced_activation_memory_2016:0.609, calibrated_evoi_decision_theory_2019:0.511, submodular_information_selection_2018:0.494, arxiv_2602_agent_memory_evolution_survey:0.462, arxiv_2104_early_dense_retrieval_benchmark:0.455, arxiv_2603_pathrag_flow_pruning:0.406, arxiv_2505_rethinking_agent_memory_taxonomy:0.385}, hits:{actr_spaced_activation_memory_2016:[1], calibrated_evoi_decision_theory_2019:[2], submodular_information_selection_2018:[0], arxiv_2603_pathrag_flow_pruning:[0], arxiv_2604_memory_metabolism_gist:[2]} },
+        { id:"Q08", mode:"research_summary", q:"Compare 2025-2026 agent memory evolution surveys, memory operation taxonomies, and contrastive procedural skill library distillation.", crit:["arxiv_2505_rethinking_agent_memory_taxonomy","arxiv_2602_agent_memory_evolution_survey","arxiv_2607_skill_kd_procedural_agents"], facts:["3,283","74.6%"], ts:false, stale:[], rel:{arxiv_2607_skill_kd_procedural_agents:0.608, arxiv_2505_rethinking_agent_memory_taxonomy:0.526, hot_take_4k_context_rag_dead_2023:0.505, arxiv_2602_agent_memory_evolution_survey:0.495, arxiv_2604_memory_metabolism_gist:0.488, actr_spaced_activation_memory_2016:0.380}, hits:{arxiv_2602_agent_memory_evolution_survey:[0], arxiv_2607_skill_kd_procedural_agents:[1]} },
+        { id:"Q09", mode:"research_summary", q:"What empirical evidence compares curated secondary reviews versus unfiltered literature dumps and derivative blog echo clusters?", crit:["arxiv_2510_guide_rag_curated_evidence","postmortem_echo_blogs_corrupted_briefings_2026"], facts:["+14.3%","canonical"], ts:false, stale:[], rel:{arxiv_2510_guide_rag_curated_evidence:0.702, postmortem_echo_blogs_corrupted_briefings_2026:0.516, calibrated_evoi_decision_theory_2019:0.441, arxiv_2603_pathrag_flow_pruning:0.418, quick_take_pathrag_graph_pruning:0.416, arxiv_2512_negative_results_naive_lru:0.382}, hits:{arxiv_2510_guide_rag_curated_evidence:[0], postmortem_echo_blogs_corrupted_briefings_2026:[1], arxiv_2505_rethinking_agent_memory_taxonomy:[1]} },
+        { id:"Q10", mode:"executive_briefing", q:"Executive briefing: why scaling raw RAG corpora increases stale-fact leakage and how tiered memory metabolism improves ROI in 2026.", crit:["arxiv_2602_agent_memory_evolution_survey","arxiv_2604_memory_metabolism_gist","arxiv_2606_deterministic_freshness_supersession"], facts:["2.5x","96.4%"], ts:true, stale:["arxiv_2104_early_dense_retrieval_benchmark","deprecated_2023_chunk_size_heuristics","hot_take_4k_context_rag_dead_2023"], rel:{postmortem_echo_blogs_corrupted_briefings_2026:0.628, hot_take_4k_context_rag_dead_2023:0.554, arxiv_2606_deterministic_freshness_supersession:0.549, arxiv_2602_agent_memory_evolution_survey:0.510, arxiv_2604_memory_metabolism_gist:0.464, rehash_deterministic_freshness_rag_2026:0.444, deprecated_2023_chunk_size_heuristics:0.420}, hits:{arxiv_2602_agent_memory_evolution_survey:[0], arxiv_2604_memory_metabolism_gist:[1]} },
+        { id:"Q11", mode:"executive_briefing", q:"Executive briefing: mitigating echo-chamber distortion from derivative AI blog posts in strategic briefings.", crit:["postmortem_echo_blogs_corrupted_briefings_2026","arxiv_2510_guide_rag_curated_evidence"], facts:["19","+14.3%"], ts:true, stale:["hot_take_4k_context_rag_dead_2023"], rel:{postmortem_echo_blogs_corrupted_briefings_2026:0.682, arxiv_2510_guide_rag_curated_evidence:0.560, calibrated_evoi_decision_theory_2019:0.457, arxiv_2512_negative_results_naive_lru:0.453, arxiv_2505_rethinking_agent_memory_taxonomy:0.417, hot_take_4k_context_rag_dead_2023:0.286}, hits:{arxiv_2510_guide_rag_curated_evidence:[1], postmortem_echo_blogs_corrupted_briefings_2026:[0]} },
+        { id:"Q12", mode:"executive_briefing", q:"Executive briefing: how sleep-time compute and procedural skill libraries turn static RAG stores into continuously learning agents.", crit:["arxiv_2607_skill_kd_procedural_agents","arxiv_2602_agent_memory_evolution_survey"], facts:["74.6%","10.2%"], ts:true, stale:["arxiv_2104_early_dense_retrieval_benchmark"], rel:{arxiv_2607_skill_kd_procedural_agents:0.653, postmortem_echo_blogs_corrupted_briefings_2026:0.505, arxiv_2603_pathrag_flow_pruning:0.497, intro_cosine_similarity_numpy_tutorial_2022:0.464, arxiv_2104_early_dense_retrieval_benchmark:0.414, arxiv_2602_agent_memory_evolution_survey:0.406}, hits:{arxiv_2602_agent_memory_evolution_survey:[1], arxiv_2607_skill_kd_procedural_agents:[0]} }
+      ],
+      dreams: [
+        { title:"Submodular Diversity × EVoI Token Budgeting", q:"How do greedy submodular facility-location bounds interact with task-aware EVoI per token when balancing long-tail recall against distraction risk?", h:"Combining submodular_2018 (63.2% approximation) with EVoI_2019 (65% briefing distraction penalty) justifies gating Q&A context at 2-3 high-gain chunks while widening Research Summaries." },
+        { title:"ACT-R Power-Law Decay × Sleeping Beauty Protection", q:"Why does ACT-R spaced activation alone still risk starving newly ingested theory papers during cold-start?", h:"Pairing ACT-R power-law floors (>=0.45) with an explicit Sleeping Beauty Guardrail (auth>=0.80, novelty>=0.70) and 8% exploration slots cuts Regret Rate from 24.8% down to <3%." },
+        { title:"Deterministic Supersession × Warm Gist Compression", q:"When a benchmark is superseded, should Executive Briefings drop it completely or retain a lineage stub for Research Summaries?", h:"Deterministic task multipliers (0.15x Briefing vs 0.70x Summary) keep historical lineage searchable without leaking stale 4k-context claims into executive outputs." }
+      ],
+      skill: {
+        id: "skill-contrastive-evoi-echo",
+        title: "High-EVoI Retrieval & Echo-Suppression Protocol",
+        status: "staged",
+        trigger: "When building Research Summaries or Executive Briefings over mixed arXiv + blog corpora",
+        steps: [
+          "1. Elect one Canonical Anchor per echo cluster (primary paper > survey > eng blog > recap).",
+          "2. Anchor retrieval around high-EVoI pillars (Zero-RAG, PathRAG, Survey 2026) before expanding context.",
+          "3. Damp derivative echo magnets (0.35x-0.45x) and enforce Value-Weighted MMR diversity.",
+          "4. Verify temporal supersession edges prior to Executive Briefings to hold Stale Leakage < 5%."
+        ].join("\n")
+      }
+    };
+
+    const GENRE_PRIORITY = { foundational_paper:5, empirical_paper:4, survey_review:3, engineering_blog:2, news_commentary_blog:1 };
+    const TIER_ORDER = { hot:3, warm_gist:2, cold:1, tombstone:0 };
+
+    function defaultPolicyState() {
+      return {
+        priors: {
+          foundational_paper: { hl:3650, curve:"power_law", floor:0.45, auth:0.92 },
+          empirical_paper: { hl:730, curve:"exponential", floor:0.20, auth:0.85 },
+          survey_review: { hl:1095, curve:"power_law", floor:0.35, auth:0.90 },
+          engineering_blog: { hl:365, curve:"exponential", floor:0.10, auth:0.60 },
+          news_commentary_blog: { hl:90, curve:"exponential", floor:0.02, auth:0.35 }
+        },
+        metabolism: {
+          tau: 0.68,
+          derivPen: 0.50,
+          masteryPrune: 0.85,
+          sbEnabled: true,
+          echoEnabled: true,
+          superEnabled: true,
+          hotCut: 0.62,
+          warmCut: 0.32,
+          coldCut: 0.12
+        },
+        modes: {
+          qa: { label:"Precision Q&A", w:{ rel:0.48, nov:0.16, auth:0.16, rec:0.10, util:0.10 }, mmr:0.80, deriv:0.45, sup:0.25, alpha:0.25, budget:3500, minSlots:2, relCut:0.78 },
+          research_summary: { label:"Research Summary", w:{ rel:0.30, nov:0.26, auth:0.20, rec:0.12, util:0.12 }, mmr:0.55, deriv:0.65, sup:0.70, alpha:0.15, budget:12000, minSlots:4, relCut:0.45 },
+          executive_briefing: { label:"Executive Briefing", w:{ rel:0.28, nov:0.14, auth:0.26, rec:0.22, util:0.10 }, mmr:0.65, deriv:0.35, sup:0.15, alpha:0.35, budget:6000, minSlots:3, relCut:0.62 }
+        }
+      };
+    }
+
+    let policy = defaultPolicyState();
+    let currentTab = "learn";
+    let currentMode = "qa";
+    let activeQueryId = "Q01";
+    let selectedChunkId = "actr_spaced_activation_memory_2016";
+    let matureUsage = true; // Shows realistic 4-quadrant split; toggleable to 0.50 Cold-Start!
+    let customUtility = {};
+    let restoredHot = new Set();
+    let edgeVerified = Object.fromEntries(BUNDLE.edges.map(e => [e.id, e.verified]));
+    let citationSpikes = [];
+    let skillStatus = BUNDLE.skill.status;
+    let evalState = [];
+    let clustersState = [];
+
+    function showToast(msg) {
+      const t = document.getElementById("toast");
+      t.textContent = msg;
+      t.classList.remove("hidden");
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => t.classList.add("hidden"), 2300);
+    }
+
+    function esc(s) {
+      return String(s || "").replace(/[&<>"']/g, m => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m]));
+    }
+
+    function tierColor(tier) {
+      if (tier === "hot") return "var(--success)";
+      if (tier === "warm_gist") return "var(--warning)";
+      if (tier === "cold") return "var(--chart-2)";
+      return "var(--error)";
+    }
+
+    function tierLabel(tier) {
+      if (tier === "hot") return "Hot";
+      if (tier === "warm_gist") return "Warm Gist";
+      if (tier === "cold") return "Cold";
+      return "Tombstone";
+    }
+
+    function computeDecay(ageDays, prior) {
+      const raw = prior.curve === "power_law"
+        ? Math.pow(1 + ageDays / prior.hl, -1)
+        : Math.pow(0.5, ageDays / prior.hl);
+      return Math.max(prior.floor, Math.min(1, raw));
+    }
+
+    function getPairEcho(a, b) {
+      return BUNDLE.pairEcho[`${a}|${b}`] || BUNDLE.pairEcho[`${b}|${a}`] || 0;
+    }
+
+    function computeClusters() {
+      const tau = policy.metabolism.tau;
+      const adj = Object.fromEntries(BUNDLE.chunks.map(c => [c.id, []]));
+      if (policy.metabolism.echoEnabled) {
+        for (const [k, score] of Object.entries(BUNDLE.pairEcho)) {
+          if (score >= tau) {
+            const [a, b] = k.split("|");
+            adj[a].push(b);
+            adj[b].push(a);
+          }
+        }
+      }
+      const byId = Object.fromEntries(BUNDLE.chunks.map(c => [c.id, c]));
+      const visited = new Set();
+      const assign = {};
+      const list = [];
+      let idx = 0;
+
+      for (const c of BUNDLE.chunks) {
+        if (visited.has(c.id)) continue;
+        const comp = [];
+        const q = [c.id];
+        visited.add(c.id);
+        while (q.length) {
+          const cur = q.shift();
+          comp.push(cur);
+          for (const nb of adj[cur]) {
+            if (!visited.has(nb)) { visited.add(nb); q.push(nb); }
+          }
+        }
+        idx++;
+        const cid = `cluster-${String(idx).padStart(2, "0")}`;
+        const members = comp.map(id => byId[id]);
+        members.sort((a, b) => (GENRE_PRIORITY[b.g] - GENRE_PRIORITY[a.g]) || (b.auth - a.auth) || (b.age - a.age));
+        const anchor = members[0];
+        const derivs = [];
+        for (const m of members) {
+          const isCanon = m.id === anchor.id;
+          assign[m.id] = { clusterId: cid, isCanonical: isCanon, anchorId: anchor.id };
+          if (!isCanon) {
+            derivs.push({ ...m, sim: getPairEcho(anchor.id, m.id) || 0.67 });
+          }
+        }
+        list.push({ clusterId: cid, size: members.length, anchor, derivs, savable: derivs.reduce((s, d) => s + d.tok, 0) });
+      }
+      list.sort((a, b) => b.size - a.size);
+      clustersState = list;
+      return assign;
+    }
+
+    function computeCorpus() {
+      const assign = computeClusters();
+      const supersededMap = {};
+      if (policy.metabolism.superEnabled) {
+        for (const e of BUNDLE.edges) {
+          if (edgeVerified[e.id]) supersededMap[e.tgt] = e.src;
+        }
+      }
+      const m = policy.metabolism;
+      evalState = BUNDLE.chunks.map(c => {
+        const prior = policy.priors[c.g];
+        const fresh = computeDecay(c.age, prior);
+        const util = customUtility[c.id] !== undefined ? customUtility[c.id] : (matureUsage ? c.utilMature : 0.50);
+        const a = assign[c.id];
+        const supBy = supersededMap[c.id] || null;
+        const baseRet = 0.34 * c.nov + 0.28 * c.auth + 0.14 * c.den + 0.12 * fresh + 0.12 * util;
+        let mult = 1.0;
+        const reasons = [];
+        const mastery = 1 - c.nov;
+        if (mastery >= m.masteryPrune) { mult *= 0.45; reasons.push(`High LLM mastery (${(mastery*100).toFixed(0)}%)`); }
+        if (!a.isCanonical && m.echoEnabled) { mult *= m.derivPen; reasons.push(`Derivative echo (${m.derivPen.toFixed(2)}×)`); }
+        if (supBy) { mult *= 0.35; reasons.push(`Superseded by ${supBy}`); }
+
+        const ret = Math.max(0, Math.min(1, baseRet * mult));
+        let tier = "tombstone";
+        if (ret >= m.hotCut) tier = "hot";
+        else if (ret >= m.warmCut) tier = "warm_gist";
+        else if (ret >= m.coldCut) tier = "cold";
+
+        let sbProtected = false;
+        if (m.sbEnabled && c.auth >= 0.80 && c.nov >= 0.70 && TIER_ORDER[tier] < TIER_ORDER.warm_gist) {
+          tier = "warm_gist";
+          sbProtected = true;
+          reasons.push("Protected by Sleeping Beauty Guardrail (≥ Warm Gist)");
+        }
+        if (restoredHot.has(c.id)) {
+          tier = "hot";
+          reasons.push("Manually restored to Hot");
+        }
+
+        const effTok = tier === "hot" ? c.tok : (tier === "warm_gist" ? c.gtok : (tier === "cold" ? 45 : 0));
+        const intrinsic = 0.45 * c.nov + 0.35 * c.auth + 0.20 * c.den;
+        return {
+          ...c, fresh, util, clusterId: a.clusterId, isCanonical: a.isCanonical,
+          supBy, ret, tier, sbProtected, effTok, intrinsic, reasons
+        };
+      });
+    }
+
+    function retrieveForQuery(gq, modeOverride = null, tierMapOverride = null) {
+      const mode = modeOverride || gq.mode;
+      const prof = policy.modes[mode];
+      const byId = Object.fromEntries(evalState.map(c => [c.id, c]));
+
+      // Naive Top-5 (pure relevance + slight keyword bias on echoes)
+      const naiveSorted = [...evalState].sort((a, b) => {
+        const ra = (gq.rel[a.id] || 0.05) + (!a.isCanonical ? 0.04 : 0);
+        const rb = (gq.rel[b.id] || 0.05) + (!b.isCanonical ? 0.04 : 0);
+        return rb - ra;
+      }).slice(0, 5);
+
+      // Policy Retrieval (Relevance-Gated EVoI + Value-Weighted MMR + Admission Control)
+      let eligible = evalState.filter(c => {
+        const t = tierMapOverride ? tierMapOverride[c.id] : c.tier;
+        return t === "hot" || t === "warm_gist";
+      });
+      const maxRel = Math.max(...eligible.map(c => gq.rel[c.id] || 0), 0);
+      if (maxRel < 0.50) {
+        eligible = evalState.filter(c => {
+          const t = tierMapOverride ? tierMapOverride[c.id] : c.tier;
+          return t !== "tombstone";
+        });
+      }
+
+      const w = prof.w;
+      const nonRel = Math.max(1e-6, 1 - w.rel);
+      const scored = {};
+      for (const c of eligible) {
+        const t = tierMapOverride ? tierMapOverride[c.id] : c.tier;
+        const sRel = gq.rel[c.id] || 0.04;
+        const sNov = 0.70 * c.nov + 0.30 * c.den;
+        const priorQ = (w.nov * sNov + w.auth * c.auth + w.rec * c.fresh + w.util * c.util) / nonRel;
+        let evoi = sRel * (w.rel + nonRel * priorQ);
+        if (!c.isCanonical && policy.metabolism.echoEnabled) evoi *= prof.deriv;
+        if (c.supBy && policy.metabolism.superEnabled) evoi *= prof.sup;
+        if (mode === "executive_briefing" && c.g === "survey_review") evoi *= 1.08;
+        if (mode === "executive_briefing" && t === "warm_gist") evoi *= 1.05;
+        const useGist = (t === "warm_gist") || (mode === "executive_briefing");
+        const tok = useGist ? c.gtok : c.tok;
+        scored[c.id] = { c, t, sRel, evoi: Math.min(1, evoi), tok, useGist };
+      }
+
+      const picked = [];
+      const rem = new Set(Object.keys(scored));
+      let totalTok = 0;
+      let firstGain = null;
+      while (rem.size && picked.length < 5) {
+        let bestId = null, bestGain = -1e9;
+        for (const id of rem) {
+          const e = scored[id];
+          if (totalTok + e.tok > prof.budget && picked.length) continue;
+          const tokNorm = Math.pow(Math.max(50, e.tok) / 300, prof.alpha);
+          const vpt = e.evoi / Math.max(0.5, tokNorm);
+          let maxSim = 0;
+          for (const p of picked) {
+            const sim = (e.c.clusterId === p.c.clusterId) ? 0.96 : getPairEcho(id, p.c.id);
+            if (sim > maxSim) maxSim = sim;
+          }
+          const gain = prof.mmr * vpt - (1 - prof.mmr) * maxSim;
+          if (gain > bestGain) { bestGain = gain; bestId = id; }
+        }
+        if (!bestId) break;
+        if (firstGain === null) firstGain = Math.max(1e-6, bestGain);
+        if (picked.length >= prof.minSlots && bestGain < firstGain * prof.relCut) break;
+        rem.delete(bestId);
+        totalTok += scored[bestId].tok;
+        picked.push({ ...scored[bestId], gain: bestGain });
+      }
+      return { naive: naiveSorted, policy: picked, naiveTok: naiveSorted.reduce((s, x) => s + x.tok, 0), policyTok: totalTok };
+    }
+
+    function evaluateGolden(tierMapOverride = null) {
+      let polClaims = 0, polTok = 0, naiveClaims = 0, naiveTok = 0;
+      let regrets = 0, tsCount = 0, tsAcc = 0, divSum = 0;
+
+      const scoreClaims = (items, gq, isNaive) => {
+        const canonFacts = new Set(), derivFacts = new Set();
+        for (const it of items) {
+          const c = isNaive ? it : it.c;
+          if (gq.stale.includes(c.id) || c.supBy) continue;
+          const hits = gq.hits[c.id] || [];
+          for (const h of hits) (c.isCanonical ? canonFacts : derivFacts).add(h);
+        }
+        let s = 0;
+        for (let i = 0; i < gq.facts.length; i++) {
+          if (canonFacts.has(i)) s += 1.0;
+          else if (derivFacts.has(i)) s += 0.25;
+        }
+        return s;
+      };
+
+      for (const gq of BUNDLE.queries) {
+        const r = retrieveForQuery(gq, null, tierMapOverride);
+        polClaims += scoreClaims(r.policy, gq, false);
+        polTok += Math.max(1, r.policyTok);
+        naiveClaims += scoreClaims(r.naive, gq, true);
+        naiveTok += Math.max(1, r.naiveTok);
+
+        const retIds = new Set(r.policy.map(x => x.c.id));
+        const missedDemoted = gq.crit.some(cid => {
+          if (retIds.has(cid)) return false;
+          const obj = evalState.find(x => x.id === cid);
+          const t = tierMapOverride ? tierMapOverride[cid] : (obj ? obj.tier : "hot");
+          return t === "cold" || t === "tombstone";
+        });
+        if (missedDemoted) regrets++;
+
+        if (gq.ts) {
+          tsCount++;
+          const top3 = new Set(r.policy.slice(0, 3).map(x => x.c.id));
+          if (!gq.stale.some(sid => top3.has(sid))) tsAcc++;
+        }
+
+        const uniqClusters = new Set(r.policy.map(x => x.c.clusterId));
+        divSum += uniqClusters.size / Math.max(1, r.policy.length);
+      }
+
+      const vd = polClaims / (polTok / 1000);
+      const nvd = naiveClaims / (naiveTok / 1000);
+      return {
+        vd, nvd,
+        uplift: nvd > 0 ? ((vd - nvd) / nvd) * 100 : 0,
+        regret: regrets / BUNDLE.queries.length,
+        ta: tsCount ? tsAcc / tsCount : 1,
+        div: divSum / BUNDLE.queries.length
+      };
+    }
+
+    // ================= RENDERING =================
+
+    function renderKPIs() {
+      const tc = { hot:0, warm_gist:0, cold:0, tombstone:0 };
+      let rawTok = 0, effTok = 0, sbCount = 0;
+      for (const c of evalState) {
+        tc[c.tier]++;
+        rawTok += c.tok;
+        effTok += c.effTok;
+        if (c.sbProtected) sbCount++;
+      }
+      document.getElementById("kpi-tiers").textContent = `${tc.hot}H·${tc.warm_gist}W·${tc.cold}C·${tc.tombstone}T`;
+      const tot = evalState.length;
+      document.getElementById("kpi-tier-bar").innerHTML = [
+        ["hot", "var(--success)"], ["warm_gist", "var(--warning)"], ["cold", "var(--chart-2)"], ["tombstone", "var(--error)"]
+      ].map(([k, col]) => `<div style="width:${(tc[k]/tot)*100}%;background:${col};"></div>`).join("");
+
+      const ev = evaluateGolden();
+      const upEl = document.getElementById("kpi-vd-uplift");
+      upEl.textContent = `${ev.uplift >= 0 ? "+" : ""}${ev.uplift.toFixed(0)}%`;
+      upEl.style.color = ev.uplift >= 0 ? "var(--success)" : "var(--error)";
+      document.getElementById("kpi-vd-raw").textContent = `${ev.vd.toFixed(2)}/1k`;
+
+      const safeEl = document.getElementById("kpi-safety");
+      safeEl.textContent = `${(ev.regret*100).toFixed(0)}% / ${((1-ev.ta)*100).toFixed(0)}%`;
+      safeEl.style.color = (ev.regret <= 0.05 && ev.ta >= 0.95) ? "var(--success)" : "var(--warning)";
+      document.getElementById("kpi-echo-div").textContent = `Echo Div: ${(ev.div*100).toFixed(0)}%`;
+
+      document.getElementById("kpi-tok").textContent = `${(effTok/1000).toFixed(1)}k`;
+      document.getElementById("kpi-tok-save").textContent = `-${Math.round((1 - effTok/rawTok)*100)}%`;
+      document.getElementById("kpi-sb").textContent = sbCount ? `${sbCount} Sleeping Beauties saved` : `SB Guard: ${policy.metabolism.sbEnabled ? "Active" : "OFF"}`;
+    }
+
+    function renderDecaySVG() {
+      const svg = document.getElementById("decay-svg");
+      const W = 360, H = 155, pL = 34, pR = 12, pT = 12, pB = 26;
+      const pw = W - pL - pR, ph = H - pT - pB, horizon = 1825;
+      const genres = [
+        ["foundational_paper", "var(--chart-4)"],
+        ["empirical_paper", "var(--chart-1)"],
+        ["engineering_blog", "var(--warning)"],
+        ["news_commentary_blog", "var(--error)"]
+      ];
+      let html = `
+        <line x1="${pL}" y1="${pT}" x2="${pL}" y2="${H-pB}" stroke="var(--border)"/>
+        <line x1="${pL}" y1="${H-pB}" x2="${W-pR}" y2="${H-pB}" stroke="var(--border)"/>
+        <line x1="${pL}" y1="${pT+ph*0.5}" x2="${W-pR}" y2="${pT+ph*0.5}" stroke="var(--border)" stroke-dasharray="3,3"/>
+        <text x="${pL-5}" y="${pT+5}" text-anchor="end" font-size="12" fill="var(--muted-foreground)">1.0</text>
+        <text x="${pL-5}" y="${pT+ph*0.5+4}" text-anchor="end" font-size="12" fill="var(--muted-foreground)">0.5</text>
+        <text x="${pL-5}" y="${H-pB+3}" text-anchor="end" font-size="12" fill="var(--muted-foreground)">0.0</text>
+        <text x="${pL}" y="${H-6}" font-size="12" fill="var(--muted-foreground)">Now</text>
+        <text x="${pL+pw*0.5}" y="${H-6}" text-anchor="middle" font-size="12" fill="var(--muted-foreground)">2.5 yr</text>
+        <text x="${W-pR}" y="${H-6}" text-anchor="end" font-size="12" fill="var(--muted-foreground)">5 yr</text>
+      `;
+      for (const cd of citationSpikes) {
+        const cx = pL + (cd / horizon) * pw;
+        html += `<line x1="${cx.toFixed(1)}" y1="${pT}" x2="${cx.toFixed(1)}" y2="${H-pB}" stroke="var(--success)" stroke-dasharray="2,2" opacity="0.8"/>`;
+      }
+      for (const [gk, col] of genres) {
+        const pr = policy.priors[gk];
+        let d = "";
+        for (let i = 0; i <= 45; i++) {
+          const day = (i / 45) * horizon;
+          let val = computeDecay(day, pr);
+          for (const cd of citationSpikes) {
+            if (day >= cd) {
+              const dt = Math.max(1, day - cd);
+              val = Math.min(1, val + 0.24 * Math.pow(1 + dt / 90, pr.curve === "power_law" ? -0.35 : -0.55));
+            }
+          }
+          const x = pL + (day / horizon) * pw;
+          const y = pT + (1 - val) * ph;
+          d += `${i === 0 ? "M" : "L"}${x.toFixed(1)},${y.toFixed(1)} `;
+        }
+        html += `<path d="${d}" fill="none" stroke="${col}" stroke-width="2.4"/>`;
+      }
+      svg.innerHTML = html;
+    }
+
+    function renderMapAndList() {
+      const svg = document.getElementById("quadrant-svg");
+      const W = 360, H = 275, pL = 36, pR = 12, pT = 16, pB = 34;
+      const pw = W - pL - pR, ph = H - pT - pB;
+      const mx = pL + pw * 0.5, my = pT + ph * 0.5;
+      let html = `
+        <rect x="${pL}" y="${pT}" width="${pw/2}" height="${ph/2}" fill="var(--chart-2)" fill-opacity="0.08"/>
+        <rect x="${mx}" y="${pT}" width="${pw/2}" height="${ph/2}" fill="var(--success)" fill-opacity="0.08"/>
+        <rect x="${pL}" y="${my}" width="${pw/2}" height="${ph/2}" fill="var(--muted-foreground)" fill-opacity="0.06"/>
+        <rect x="${mx}" y="${my}" width="${pw/2}" height="${ph/2}" fill="var(--error)" fill-opacity="0.08"/>
+        <rect x="${pL}" y="${pT}" width="${pw}" height="${ph}" fill="none" stroke="var(--border)"/>
+        <line x1="${mx}" y1="${pT}" x2="${mx}" y2="${pT+ph}" stroke="var(--border)" stroke-dasharray="4,4"/>
+        <line x1="${pL}" y1="${my}" x2="${pL+pw}" y2="${my}" stroke="var(--border)" stroke-dasharray="4,4"/>
+        <text x="${pL+6}" y="${pT+15}" font-size="12" font-weight="700" fill="var(--chart-2)">SLEEPING BEAUTIES</text>
+        <text x="${pL+pw-6}" y="${pT+15}" text-anchor="end" font-size="12" font-weight="700" fill="var(--success)">CORE PILLARS</text>
+        <text x="${pL+6}" y="${pT+ph-6}" font-size="12" font-weight="700" fill="var(--muted-foreground)">DEAD WEIGHT</text>
+        <text x="${pL+pw-6}" y="${pT+ph-6}" text-anchor="end" font-size="12" font-weight="700" fill="var(--error)">ECHO MAGNETS</text>
+        <text x="${pL+pw/2}" y="${H-8}" text-anchor="middle" font-size="12" fill="var(--muted-foreground)">Cited Utility EMA →</text>
+        <text x="14" y="${pT+ph/2}" text-anchor="middle" font-size="12" fill="var(--muted-foreground)" transform="rotate(-90 14 ${pT+ph/2})">Intrinsic Info Value →</text>
+      `;
+      evalState.forEach((c, idx) => {
+        const jit = matureUsage ? 0 : (((idx % 7) - 3) * 0.018);
+        const ux = Math.max(0.05, Math.min(0.95, c.util + jit));
+        const iy = Math.max(0.06, Math.min(0.94, c.intrinsic));
+        const cx = pL + ux * pw, cy = pT + (1 - iy) * ph;
+        const isSel = c.id === selectedChunkId;
+        const r = isSel ? 10 : (c.isCanonical ? 7 : 6);
+        html += `
+          <g class="cursor-pointer" onclick="selectChunk('${c.id}')">
+            ${isSel ? `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="15" fill="${tierColor(c.tier)}" fill-opacity="0.25"/>` : ""}
+            <circle class="dot-anim" cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${r}" fill="${tierColor(c.tier)}" stroke="${isSel ? 'var(--foreground)' : 'var(--card)'}" stroke-width="${isSel ? 2.4 : 1.4}"/>
+          </g>
+        `;
+      });
+      svg.innerHTML = html;
+
+      // Mobile Detail Sheet (Metadata + Span Surprisal + Warm Gist)
+      const doc = evalState.find(c => c.id === selectedChunkId) || evalState[0];
+      const insp = document.getElementById("mobile-inspector");
+      insp.innerHTML = `
+        <div class="flex items-start justify-between gap-2">
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <span class="text-xs font-mono font-bold px-2 py-0.5 rounded bg-[var(--secondary)]">${esc(doc.short)}</span>
+              <span class="text-xs font-semibold px-2 py-0.5 rounded-full" style="background:${tierColor(doc.tier)};color:var(--primary-foreground);">${tierLabel(doc.tier)}</span>
+              <span class="text-xs px-2 py-0.5 rounded-full border border-[var(--warning)] text-[var(--warning)]">HEURISTIC</span>
+            </div>
+            <div class="text-sm font-bold mt-1.5 leading-snug">${esc(doc.t)}</div>
+          </div>
+        </div>
+        <div class="grid grid-cols-4 gap-1.5 text-center">
+          <div class="p-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+            <div class="text-xs text-[var(--muted-foreground)]">Novelty</div>
+            <div class="text-xs font-mono font-bold">${Math.round(doc.nov*100)}%</div>
+          </div>
+          <div class="p-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+            <div class="text-xs text-[var(--muted-foreground)]">Auth</div>
+            <div class="text-xs font-mono font-bold">${Math.round(doc.auth*100)}%</div>
+          </div>
+          <div class="p-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+            <div class="text-xs text-[var(--muted-foreground)]">Utility</div>
+            <div class="text-xs font-mono font-bold">${Math.round(doc.util*100)}%</div>
+          </div>
+          <div class="p-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+            <div class="text-xs text-[var(--muted-foreground)]">Retain</div>
+            <div class="text-xs font-mono font-bold">${doc.ret.toFixed(2)}</div>
+          </div>
+        </div>
+        ${doc.reasons.length ? `<div class="text-xs text-[var(--warning)] space-y-0.5">${doc.reasons.map(r => `<div>• ${esc(r)}</div>`).join("")}</div>` : ""}
+        <div class="flex flex-wrap gap-2">
+          <button onclick="citeChunk('${doc.id}')" class="text-xs px-3 py-2 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold active:scale-95">+ Log Cited Utility (ACT-R)</button>
+          ${doc.tier !== "hot" ? `<button onclick="restoreToHot('${doc.id}')" class="text-xs px-3 py-2 rounded-lg border border-[var(--border)] font-semibold">Restore to Hot</button>` : ""}
+        </div>
+
+        <div class="pt-2 border-t border-[var(--border)] space-y-1.5">
+          <div class="text-xs font-bold text-[var(--muted-foreground)] uppercase">Parametric Surprisal Spans (LLM Mastery: ${Math.round((1-doc.nov)*100)}%)</div>
+          ${doc.spans.map(sp => {
+            const borderCol = sp.l === "high_surprisal" ? "var(--success)" : (sp.l === "medium" ? "var(--chart-2)" : "var(--error)");
+            return `<div class="text-xs p-2 rounded-lg bg-[var(--background)] border border-[var(--border)]" style="border-left:3px solid ${borderCol};"><span class="font-mono font-semibold mr-1">[${Math.round(sp.s*100)}%]</span>${esc(sp.t)}</div>`;
+          }).join("")}
+        </div>
+
+        <div class="pt-2 border-t border-[var(--border)] space-y-1.5">
+          <div class="flex items-center justify-between text-xs">
+            <span class="font-bold text-[var(--muted-foreground)] uppercase">Tier-1 Warm Gist (${doc.tok} → ${doc.gtok} tok)</span>
+            <span class="font-mono font-semibold text-[var(--success)]">Faithfulness: 100%</span>
+          </div>
+          <pre class="text-xs font-mono whitespace-pre-wrap p-2.5 rounded-lg bg-[var(--background)] border border-[var(--border)] text-[var(--code-foreground)]">${esc(doc.gist)}</pre>
+        </div>
+      `;
+
+      // Filtered Mobile Document List
+      const filt = document.getElementById("tier-filter").value;
+      const rows = evalState.filter(c => filt === "all" || c.tier === filt).sort((a, b) => b.ret - a.ret);
+      document.getElementById("mobile-doc-list").innerHTML = rows.map(c => `
+        <button onclick="selectChunk('${c.id}')" class="w-full text-left py-2.5 flex items-center justify-between gap-2 ${c.id === selectedChunkId ? 'bg-[var(--secondary)]/50 -mx-2 px-2 rounded-lg' : ''}">
+          <div class="min-w-0">
+            <div class="text-xs font-semibold truncate">${esc(c.t)}</div>
+            <div class="text-xs text-[var(--muted-foreground)] font-mono flex items-center gap-2 flex-wrap mt-0.5">
+              <span>${c.g.replace(/_/g, " ")}</span>
+              <span>ret:${c.ret.toFixed(2)}</span>
+              ${!c.isCanonical ? '<span class="text-[var(--error)] font-bold">ECHO</span>' : ''}
+              ${c.supBy ? '<span class="text-[var(--warning)] font-bold">SUPERSEDED</span>' : ''}
+              ${c.sbProtected ? '<span class="text-[var(--chart-2)] font-bold">SB-GUARD</span>' : ''}
+            </div>
+          </div>
+          <span class="w-3 h-3 rounded-full shrink-0" style="background:${tierColor(c.tier)};"></span>
+        </button>
+      `).join("");
+    }
+
+    function renderEchoAndDrift() {
+      const multi = clustersState.filter(c => c.size > 1);
+      const savable = multi.reduce((s, c) => s + c.savable, 0);
+      document.getElementById("echo-summary-pill").textContent = `${multi.length} clusters · -${savable} tok`;
+      const clBox = document.getElementById("echo-clusters-list");
+      clBox.innerHTML = multi.length ? multi.map(cl => `
+        <div class="p-3 rounded-xl bg-[var(--background)] border border-[var(--border)] space-y-2">
+          <div class="flex items-start justify-between gap-2">
+            <div class="min-w-0">
+              <span class="text-xs font-bold px-2 py-0.5 rounded-full bg-[var(--success)]/15 text-[var(--success)]">CANONICAL ANCHOR</span>
+              <div class="text-xs font-bold mt-1 leading-snug">${esc(cl.anchor.t)}</div>
+            </div>
+            <span class="text-xs font-mono font-semibold text-[var(--success)] shrink-0">-${cl.savable} tok</span>
+          </div>
+          <div class="pl-3 border-l-2 border-[var(--border)] space-y-1.5">
+            ${cl.derivs.map(d => `
+              <div class="text-xs space-y-0.5">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="px-1.5 py-0.5 rounded bg-[var(--error)]/15 text-[var(--error)] font-bold">ECHO</span>
+                  <span class="font-medium">${esc(d.t)}</span>
+                </div>
+                <div class="font-mono text-[var(--muted-foreground)]">sim=${d.sim.toFixed(2)} · Unique Delta: ${d.delta}% · ${d.tok} tok</div>
+              </div>
+            `).join("")}
+          </div>
+        </div>
+      `).join("") : `<div class="text-xs text-[var(--muted-foreground)] p-3 rounded-lg bg-[var(--background)]">No multi-document echo clusters at τ=${policy.metabolism.tau.toFixed(2)}. Slide τ lower to inspect paraphrase clusters.</div>`;
+
+      const byId = Object.fromEntries(BUNDLE.chunks.map(c => [c.id, c]));
+      document.getElementById("drift-edges-list").innerHTML = BUNDLE.edges.map(e => {
+        const isV = !!edgeVerified[e.id];
+        return `
+          <div class="p-3 rounded-xl bg-[var(--background)] border border-[var(--border)] space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-bold px-2 py-0.5 rounded-full ${isV ? 'bg-[var(--success)]/15 text-[var(--success)]' : 'bg-[var(--warning)]/15 text-[var(--warning)]'}">${isV ? 'VERIFIED SUPERSEDES' : 'UNVERIFIED'}</span>
+              <button onclick="toggleEdge('${e.id}')" class="text-xs px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--card)] font-semibold active:scale-95">${isV ? 'Unverify' : 'Verify Edge'}</button>
+            </div>
+            <div class="text-xs leading-snug">
+              <span class="font-bold">${esc(byId[e.src].short)}</span>
+              <span class="text-[var(--muted-foreground)]"> supersedes </span>
+              <span class="font-bold text-[var(--warning)]">${esc(byId[e.tgt].short)}</span>
+            </div>
+            <div class="text-xs text-[var(--muted-foreground)]">${esc(e.rationale)}</div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function renderLab() {
+      const pct = parseInt(document.getElementById("s-ret-sweep").value, 10);
+      document.getElementById("v-ret-sweep").textContent = `${pct}% active`;
+      document.getElementById("pareto-cursor-badge").textContent = `Active: ${pct}%`;
+
+      // Sweep retention levels across all 12 golden queries
+      const ranked = [...evalState].sort((a, b) => ((b.sbProtected ? 0.25 : 0) + b.ret) - ((a.sbProtected ? 0.25 : 0) + a.ret));
+      const levels = [100, 85, 70, 55, 40, 25, 15];
+      const sweepPts = levels.map(lv => {
+        const keep = Math.max(1, Math.round(ranked.length * (lv / 100)));
+        const hotCut = Math.max(1, Math.round(keep * 0.6));
+        const tMap = {};
+        ranked.forEach((c, i) => { tMap[c.id] = i < hotCut ? "hot" : (i < keep ? "warm_gist" : "cold"); });
+        return { lv, keep, ...evaluateGolden(tMap) };
+      });
+
+      // Evaluate exact slider pct too
+      const keepNow = Math.max(1, Math.round(ranked.length * (pct / 100)));
+      const hotNow = Math.max(1, Math.round(keepNow * 0.6));
+      const nowMap = {};
+      ranked.forEach((c, i) => { nowMap[c.id] = i < hotNow ? "hot" : (i < keepNow ? "warm_gist" : "cold"); });
+      const curEval = evaluateGolden(nowMap);
+
+      const svg = document.getElementById("pareto-svg");
+      const W = 360, H = 165, pL = 36, pR = 14, pT = 18, pB = 28;
+      const pw = W - pL - pR, ph = H - pT - pB;
+      const xFor = lv => pL + ((100 - lv) / 85) * pw;
+      const maxVD = Math.max(3.5, ...sweepPts.map(p => p.vd));
+      const mkPath = (fn, maxY) => sweepPts.map((p, i) => `${i===0?'M':'L'}${xFor(p.lv).toFixed(1)},${(pT + (1 - Math.min(1, fn(p)/maxY))*ph).toFixed(1)}`).join(" ");
+
+      const cx = xFor(pct);
+      svg.innerHTML = `
+        <rect x="${pL}" y="${pT}" width="${pw}" height="${ph}" fill="none" stroke="var(--border)"/>
+        <line x1="${pL}" y1="${pT+ph*0.5}" x2="${pL+pw}" y2="${pT+ph*0.5}" stroke="var(--border)" stroke-dasharray="3,3"/>
+        <line x1="${cx.toFixed(1)}" y1="${pT}" x2="${cx.toFixed(1)}" y2="${pT+ph}" stroke="var(--primary)" stroke-width="1.8" stroke-dasharray="3,2"/>
+        <text x="${pL-4}" y="${pT+4}" text-anchor="end" font-size="12" fill="var(--muted-foreground)">100</text>
+        <text x="${pL-4}" y="${pT+ph*0.5+4}" text-anchor="end" font-size="12" fill="var(--muted-foreground)">50</text>
+        <text x="${pL-4}" y="${pT+ph+2}" text-anchor="end" font-size="12" fill="var(--muted-foreground)">0</text>
+        <text x="${pL}" y="${H-6}" font-size="12" fill="var(--muted-foreground)">100%</text>
+        <text x="${pL+pw*0.5}" y="${H-6}" text-anchor="middle" font-size="12" fill="var(--muted-foreground)">55%</text>
+        <text x="${pL+pw}" y="${H-6}" text-anchor="end" font-size="12" fill="var(--muted-foreground)">15%</text>
+        <path d="${mkPath(p => p.vd, maxVD)}" fill="none" stroke="var(--primary)" stroke-width="2.4"/>
+        <path d="${mkPath(p => p.ta, 1)}" fill="none" stroke="var(--success)" stroke-width="2"/>
+        <path d="${mkPath(p => p.regret, 1)}" fill="none" stroke="var(--error)" stroke-width="2" stroke-dasharray="4,3"/>
+        <text x="${pL+4}" y="${pT-4}" font-size="12" fill="var(--primary)">— Value Density</text>
+        <text x="${pL+120}" y="${pT-4}" font-size="12" fill="var(--success)">— Temp Acc</text>
+        <text x="${pL+210}" y="${pT-4}" font-size="12" fill="var(--error)">--- Regret</text>
+      `;
+
+      document.getElementById("pareto-readout").innerHTML = [
+        ["VD Uplift", `${curEval.uplift>=0?'+':''}${curEval.uplift.toFixed(0)}%`, curEval.uplift>=0 ? "var(--success)" : "var(--error)"],
+        ["Regret Rate", `${(curEval.regret*100).toFixed(0)}%`, curEval.regret<=0.05 ? "var(--success)" : "var(--error)"],
+        ["Temp Acc", `${(curEval.ta*100).toFixed(0)}%`, curEval.ta>=0.95 ? "var(--success)" : "var(--warning)"],
+        ["Active Docs", `${keepNow} / ${ranked.length}`, "var(--foreground)"]
+      ].map(([l, v, col]) => `
+        <div class="p-2 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+          <div class="text-[var(--muted-foreground)]">${l}</div>
+          <div class="font-mono font-bold text-sm" style="color:${col};">${v}</div>
+        </div>
+      `).join("");
+
+      // Golden Query Chips + Live Diff
+      document.getElementById("query-chips").innerHTML = BUNDLE.queries.map(g => {
+        const active = g.id === activeQueryId;
+        return `<button onclick="selectQuery('${g.id}')" class="text-xs px-2.5 py-1.5 rounded-lg border font-mono font-semibold ${active ? 'bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)]' : 'bg-[var(--background)] border-[var(--border)] text-[var(--foreground)]'}">${g.id}</button>`;
+      }).join("");
+
+      const gq = BUNDLE.queries.find(g => g.id === activeQueryId) || BUNDLE.queries[0];
+      const diff = retrieveForQuery(gq, currentMode);
+      const nSet = new Set(diff.naive.map(x => x.id));
+      const pSet = new Set(diff.policy.map(x => x.c.id));
+
+      document.getElementById("active-q-badge").textContent = `${gq.id} · ${policy.modes[currentMode].label}`;
+      document.getElementById("active-q-text").textContent = gq.q;
+      const tokDelta = Math.round((1 - diff.policyTok / Math.max(1, diff.naiveTok)) * 100);
+      document.getElementById("diff-tok-compare").textContent = `${diff.naiveTok} → ${diff.policyTok} tok (${tokDelta >= 0 ? '-' : '+'}${Math.abs(tokDelta)}%)`;
+
+      document.getElementById("naive-cards").innerHTML = diff.naive.map((c, i) => {
+        const kept = pSet.has(c.id);
+        const tag = kept ? "Kept" : (!c.isCanonical ? "Echo Evicted" : (c.supBy ? "Stale Damped" : "Trimmed"));
+        const col = kept ? "var(--secondary)" : "var(--error)";
+        const fg = kept ? "var(--secondary-foreground)" : "var(--primary-foreground)";
+        return `
+          <div onclick="jumpInspect('${c.id}')" class="p-2.5 rounded-lg bg-[var(--background)] border border-[var(--border)] cursor-pointer">
+            <div class="flex items-center justify-between gap-2 text-xs">
+              <span class="font-mono font-bold">#${i+1} ${esc(c.short)}</span>
+              <span class="px-2 py-0.5 rounded-full font-semibold" style="background:${col};color:${fg};">${tag}</span>
+            </div>
+            <div class="text-xs font-medium mt-1 leading-snug">${esc(c.t)}</div>
+            <div class="text-xs font-mono text-[var(--muted-foreground)] mt-1">rel:${(gq.rel[c.id]||0).toFixed(2)} · ${c.tok} tok · ${c.isCanonical ? 'canonical' : 'echo'}</div>
+          </div>
+        `;
+      }).join("");
+
+      document.getElementById("policy-cards").innerHTML = diff.policy.map((item, i) => {
+        const c = item.c;
+        const promoted = !nSet.has(c.id);
+        const tag = promoted ? "Promoted ↑" : (item.useGist ? "Warm Gist" : "Kept");
+        const col = promoted ? "var(--success)" : "var(--primary)";
+        return `
+          <div onclick="jumpInspect('${c.id}')" class="p-2.5 rounded-lg bg-[var(--background)] border border-[var(--primary)]/60 cursor-pointer">
+            <div class="flex items-center justify-between gap-2 text-xs">
+              <span class="font-mono font-bold">#${i+1} ${esc(c.short)}</span>
+              <span class="px-2 py-0.5 rounded-full font-semibold" style="background:${col};color:var(--primary-foreground);">${tag}</span>
+            </div>
+            <div class="text-xs font-medium mt-1 leading-snug">${esc(c.t)}</div>
+            <div class="text-xs font-mono text-[var(--muted-foreground)] mt-1">EVoI:${item.evoi.toFixed(2)} · ${item.tok} tok · ${tierLabel(item.t)}</div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function renderSleepAndYaml() {
+      document.getElementById("dream-cards").innerHTML = BUNDLE.dreams.map(d => `
+        <div class="p-3 rounded-xl bg-[var(--background)] border border-[var(--border)] space-y-1.5 text-xs">
+          <div class="font-bold text-[var(--primary)]">${esc(d.title)}</div>
+          <div><span class="font-semibold">Q:</span> ${esc(d.q)}</div>
+          <div class="text-[var(--muted-foreground)]"><span class="font-semibold text-[var(--foreground)]">Hypothesis:</span> ${esc(d.h)}</div>
+        </div>
+      `).join("");
+
+      const pill = document.getElementById("skill-status-pill");
+      pill.textContent = skillStatus.toUpperCase();
+      pill.style.color = skillStatus === "promoted" ? "var(--success)" : (skillStatus === "deprecated" ? "var(--error)" : "var(--warning)");
+
+      document.getElementById("skill-card-box").innerHTML = `
+        <div class="p-3 rounded-xl bg-[var(--background)] border border-[var(--border)] space-y-2 text-xs">
+          <div class="font-bold">${esc(BUNDLE.skill.title)}</div>
+          <div class="text-[var(--muted-foreground)]">Trigger: ${esc(BUNDLE.skill.trigger)}</div>
+          <pre class="whitespace-pre-wrap font-mono p-2.5 rounded-lg bg-[var(--card)] border border-[var(--border)] text-[var(--code-foreground)]">${esc(BUNDLE.skill.steps)}</pre>
+          <div class="flex gap-2">
+            <button onclick="setSkill('promoted')" class="px-3 py-2 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold active:scale-95">Promote Skill</button>
+            <button onclick="setSkill('deprecated')" class="px-3 py-2 rounded-lg border border-[var(--border)] font-semibold">Deprecate</button>
+          </div>
+        </div>
+      `;
+
+      const p = policy;
+      const m = p.modes[currentMode];
+      const yaml = `policy_version: "1.0.0"
+
+source_priors:
+  foundational_paper: { half_life_days: ${p.priors.foundational_paper.hl}, decay_curve: "power_law", retention_floor: 0.45, base_authority: 0.92 }
+  empirical_paper:    { half_life_days: ${p.priors.empirical_paper.hl}, decay_curve: "exponential", retention_floor: 0.20, base_authority: 0.85 }
+  survey_review:      { half_life_days: ${p.priors.survey_review.hl}, decay_curve: "power_law", retention_floor: 0.35, base_authority: 0.90 }
+  engineering_blog:   { half_life_days: ${p.priors.engineering_blog.hl}, decay_curve: "exponential", retention_floor: 0.10, base_authority: 0.60 }
+  news_commentary_blog: { half_life_days: ${p.priors.news_commentary_blog.hl}, decay_curve: "exponential", retention_floor: 0.02, base_authority: 0.35 }
+
+metabolism:
+  echo_cluster_cosine_threshold: ${p.metabolism.tau.toFixed(2)}
+  derivative_penalty_multiplier: ${p.metabolism.derivPen.toFixed(2)}
+  sleeping_beauty_guardrail:
+    enabled: ${p.metabolism.sbEnabled}
+    min_authority: 0.80
+    min_novelty: 0.70
+    protected_min_tier: "warm_gist"
+  tier_thresholds:
+    hot_min_retention: ${p.metabolism.hotCut.toFixed(2)}
+    warm_gist_min_retention: ${p.metabolism.warmCut.toFixed(2)}
+    cold_archive_min_retention: ${p.metabolism.coldCut.toFixed(2)}
+
+task_profiles:
+  ${currentMode}:
+    weights: { relevance: ${m.w.rel.toFixed(2)}, novelty: ${m.w.nov.toFixed(2)}, authority: ${m.w.auth.toFixed(2)}, recency: ${m.w.rec.toFixed(2)}, utility: ${m.w.util.toFixed(2)} }
+    mmr_lambda: ${m.mmr.toFixed(2)}
+    token_budget: ${m.budget}
+    derivative_multiplier: ${m.deriv.toFixed(2)}
+    superseded_multiplier: ${m.sup.toFixed(2)}`;
+      document.getElementById("yaml-pre").textContent = yaml;
+    }
+
+    function syncControlsUI() {
+      const m = policy.modes[currentMode];
+      document.getElementById("tune-mode-label").textContent = m.label;
+      document.getElementById("s-w-rel").value = m.w.rel;
+      document.getElementById("s-w-nov").value = m.w.nov;
+      document.getElementById("s-w-auth").value = m.w.auth;
+      document.getElementById("s-w-rec").value = m.w.rec;
+      document.getElementById("s-w-util").value = m.w.util;
+      document.getElementById("v-w-rel").textContent = m.w.rel.toFixed(2);
+      document.getElementById("v-w-nov").textContent = m.w.nov.toFixed(2);
+      document.getElementById("v-w-auth").textContent = m.w.auth.toFixed(2);
+      document.getElementById("v-w-rec").textContent = m.w.rec.toFixed(2);
+      document.getElementById("v-w-util").textContent = m.w.util.toFixed(2);
+
+      document.getElementById("s-mmr").value = m.mmr;
+      document.getElementById("v-mmr").textContent = m.mmr.toFixed(2);
+      document.getElementById("s-deriv").value = m.deriv;
+      document.getElementById("v-deriv").textContent = `${m.deriv.toFixed(2)}×`;
+      document.getElementById("s-super").value = m.sup;
+      document.getElementById("v-super").textContent = `${m.sup.toFixed(2)}×`;
+      document.getElementById("s-hotcut").value = policy.metabolism.hotCut;
+      document.getElementById("v-hotcut").textContent = policy.metabolism.hotCut.toFixed(2);
+
+      document.getElementById("c-sb").checked = policy.metabolism.sbEnabled;
+      document.getElementById("c-echo").checked = policy.metabolism.echoEnabled;
+      document.getElementById("c-super").checked = policy.metabolism.superEnabled;
+
+      document.getElementById("s-hl-emp").value = policy.priors.empirical_paper.hl;
+      document.getElementById("v-hl-emp").textContent = `${policy.priors.empirical_paper.hl} d`;
+      document.getElementById("s-hl-eng").value = policy.priors.engineering_blog.hl;
+      document.getElementById("v-hl-eng").textContent = `${policy.priors.engineering_blog.hl} d`;
+      document.getElementById("s-hl-news").value = policy.priors.news_commentary_blog.hl;
+      document.getElementById("v-hl-news").textContent = `${policy.priors.news_commentary_blog.hl} d`;
+
+      document.getElementById("s-tau").value = policy.metabolism.tau;
+      document.getElementById("v-tau").textContent = policy.metabolism.tau.toFixed(2);
+      document.getElementById("btn-sim-util").textContent = matureUsage ? "Usage: Mature (4 Quadrants)" : "Usage: Cold-Start (0.50)";
+    }
+
+    const SURPRISE_DATA = {
+      bgTotal: 2177, vocabSize: 1016, corpusEntropy: 9.373,
+      knownMetrics: ["+11.2%","+14.3%","+19.4%","+28%","+42%","+6.8%","+9.1%","-3%","0.15","0.15x","0.25x","0.29","0.35","0.35x","0.40","0.48","0.55","0.64","0.70x","0.80","0.82","0.85","0.88","0.95","1.35x","1.9%","10.2%","10x","11%","14%","18%","180days","2.1%","2.5x","2.7%","2.9x","24.8%","28.4%","3.4x","31.5%","36.4%","37.8%","38.7%","4096tokens","41.2%","44.0%","49.1%","4k","50m","53.4%","58.2%","61.8%","65%","74.6%","8%","90days","96.4%","97.9%","98%"],
+      topBg: {"rag":[33,17],"retrieval":[24,12],"memory":[24,6],"context":[22,9],"pruning":[18,7],"llm":[16,9],"cosine":[15,8],"abstract":[13,13],"text":[13,5],"forgetting":[13,6],"across":[12,10],"consolidation":[12,7],"tokens":[12,9],"chunks":[11,8],"agent":[10,4],"active":[10,6],"vector":[10,7],"executive":[10,6],"zero-rag":[10,3],"similarity":[9,6],"parametric":[9,4],"papers":[9,6],"raw":[9,7],"passages":[9,6],"long-term":[8,4],"windows":[8,4],"literature":[8,5],"corpus":[8,5],"index":[8,6],"mastery":[8,3],"deterministic":[8,2],"supersession":[8,2],"gist":[7,2],"research":[7,6],"corpora":[7,7],"primary":[7,3],"redundancy":[7,5],"scores":[7,5],"gain":[7,4],"information":[7,3],"limitations":[7,6],"graph":[7,4],"decay":[6,2],"models":[6,6],"token":[6,5],"synthesis":[6,5],"freshness":[6,4],"faithfulness":[6,4],"value":[6,3],"multi-hop":[6,5],"marginal":[6,3],"cuts":[6,5],"pathrag":[6,2],"flow-based":[6,2],"prompting":[6,3],"documents":[6,6],"tier":[6,1],"skill":[6,1],"activation":[5,1],"control":[5,2],"chunk":[5,4],"empirical":[5,5],"benchmark":[5,4],"generation":[5,5],"provenance":[5,4],"briefings":[5,4],"precision":[5,3],"expected":[5,2],"knowledge":[5,3],"regret":[5,3],"sleep-time":[5,3],"relational":[5,2],"epistemic":[5,3],"procedural":[5,1],"utility":[4,3],"foundational":[4,4],"dense":[4,2],"baseline":[4,2],"top-3":[4,3],"bm25":[4,2],"noise":[4,4],"blog":[4,3],"external":[4,4],"store":[4,4],"modern":[4,4],"large":[4,4],"language":[4,4],"already":[4,4],"mastery-score":[4,3],"compute":[4,4],"reduction":[4,4],"benchmarks":[4,4],"soft":[4,2],"naive":[4,2],"lru":[4,1],"eviction":[4,1],"admission":[4,1],"facts":[4,4],"reasoning":[4,2],"retrieved":[4,4],"submodular":[4,2],"offline":[4,3],"hot":[4,2],"hybrid":[4,2],"query":[4,4],"evolving":[4,2],"mixing":[4,3],"isolation":[4,2],"embeddings":[4,2],"embedding":[4,3],"paper":[4,2],"act-r":[3,1],"timestamps":[3,3],"cross-domain":[3,3],"temporal":[3,3],"lexical":[3,3],"agents":[3,2],"taxonomy":[3,1],"indexing":[3,3],"structured":[3,3],"blogs":[3,2],"magnet":[3,3],"curation":[3,1],"reviews":[3,2],"evidence":[3,3],"millions":[3,3],"textbook":[3,3],"explanations":[3,3],"encode":[3,3],"weights":[3,3],"probe":[3,3],"prune":[3,3],"high-mastery":[3,3],"novelty":[3,2],"accuracy":[3,3],"negative":[3,1],"summaries":[3,3],"meta-analysis":[3,1],"metabolism":[3,2],"stale":[3,3],"four-tier":[3,1],"cognitive":[3,2],"vectors":[3,3],"numeric":[3,1],"fallback":[3,3],"edges":[3,2],"supersedes":[3,2],"skill-kd":[3,1],"contrastive":[3,1],"distillation":[3,1],"trajectories":[3,1],"mmr":[3,3],"production":[3,2],"sqlite":[3,1],"fts5":[3,1],"mrl":[3,1],"recap":[3,3],"summary":[3,2]},
+      items: {
+        arxiv_2607_skill_kd_procedural_agents:{sem:0.835,lex:0.862,clm:0.983,kl:4.92,ce:11.34,ex:1.96,oov:0.646,b100:712.6,nnId:"arxiv_2603_pathrag_flow_pruning",nnCos:0.17,nnOvl:0.17,nm:["58.2%","74.6%","49.1%","36.4%"],rm:[],hi:[["skill",12.32,0],["procedural",12.32,0],["contrastive",12.32,0],["distillation",12.32,0],["skill-kd",12.32,0],["trajectories",12.32,0]],lo:[["rag",6.3,76.2],["retrieval",6.89,52.4],["abstract",7.68,57.1],["consolidation",7.8,28.6]]},
+        actr_spaced_activation_memory_2016:{sem:0.856,lex:0.812,clm:1.0,kl:4.87,ce:11.13,ex:1.74,oov:0.628,b100:656.8,nnId:"hybrid_fts5_mmr_production_lessons_2026",nnCos:0.148,nnOvl:0.148,nm:["38.7%"],rm:[],hi:[["activation",12.32,0],["base-level",12.32,0],["spaced",12.32,0],["act-r",12.32,0],["power-law",12.32,0],["declarative",12.32,0]],lo:[["retrieval",6.97,52.4],["memory",7.04,23.8],["abstract",7.68,57.1],["forgetting",7.68,23.8]]},
+        hybrid_fts5_mmr_production_lessons_2026:{sem:0.839,lex:0.818,clm:0.964,kl:4.7,ce:11.29,ex:1.93,oov:0.587,b100:701.9,nnId:"arxiv_2606_deterministic_freshness_supersession",nnCos:0.162,nnOvl:0.162,nm:["50M"],rm:[],hi:[["fts5",12.32,0],["fuse",12.32,0],["mrl",12.32,0],["sqlite",12.32,0],["dims",12.32,0],["matryoshka",12.32,0]],lo:[["rag",6.3,76.2],["cosine",7.46,33.3],["across",7.79,42.9],["chunks",7.93,33.3]]},
+        arxiv_2512_negative_results_naive_lru:{sem:0.851,lex:0.743,clm:0.98,kl:4.77,ce:11.05,ex:1.65,oov:0.545,b100:650.1,nnId:"quick_take_pathrag_graph_pruning",nnCos:0.151,nnOvl:0.151,nm:["31.5%","180 days","24.8%","2.9x"],rm:[],hi:[["eviction",12.33,0],["lru",12.33,0],["negative",12.33,0],["beauty",12.33,0],["cache",12.33,0],["sleeping",12.33,0]],lo:[["rag",6.35,76.2],["retrieval",6.78,52.4],["abstract",7.69,57.1],["forgetting",7.69,23.8]]},
+        postmortem_echo_blogs_corrupted_briefings_2026:{sem:0.826,lex:0.699,clm:0.97,kl:4.39,ce:10.94,ex:1.55,oov:0.504,b100:621.4,nnId:"arxiv_2603_pathrag_flow_pruning",nnCos:0.175,nnOvl:0.175,nm:["0.82","0.88","0.35x","0.40"],rm:[],hi:[["briefing",12.32,0],["derivative",12.32,0],["hijacked",12.32,0],["paraphrased",12.32,0],["postmortem",12.32,0],["consensus",12.32,0]],lo:[["rag",6.39,76.2],["memory",6.77,23.8],["retrieval",6.83,52.4],["pruning",7.19,28.6]]},
+        arxiv_2606_deterministic_freshness_supersession:{sem:0.839,lex:0.676,clm:0.927,kl:4.24,ce:10.84,ex:1.45,oov:0.496,b100:647.6,nnId:"hybrid_fts5_mmr_production_lessons_2026",nnCos:0.162,nnOvl:0.162,nm:["0.15x","0.25x","0.70x","28.4%"],rm:["4k"],hi:[["deterministic",12.28,0],["supersession",12.28,0],["edges",12.28,0],["evolving",12.28,0],["errata",12.28,0],["refutes",12.28,0]],lo:[["rag",6.45,75.0],["context",7.0,35.0],["cosine",7.43,35.0],["abstract",7.64,60.0]]},
+        arxiv_2604_memory_metabolism_gist:{sem:0.837,lex:0.645,clm:0.955,kl:4.29,ce:10.79,ex:1.39,oov:0.465,b100:627.7,nnId:"arxiv_2505_rethinking_agent_memory_taxonomy",nnCos:0.166,nnOvl:0.166,nm:["10x","61.8%","96.4%","14%"],rm:["1.9%"],hi:[["tier",12.31,0],["four-tier",12.31,0],["numeric",12.31,0],["archive",12.31,0],["tombstone",12.31,0],["biological",12.31,0]],lo:[["memory",6.89,23.8],["llm",7.36,38.1],["abstract",7.67,57.1],["across",7.79,42.9]]},
+        arxiv_2510_guide_rag_curated_evidence:{sem:0.859,lex:0.6,clm:0.946,kl:4.58,ce:10.68,ex:1.26,oov:0.431,b100:676.6,nnId:"postmortem_echo_blogs_corrupted_briefings_2026",nnCos:0.146,nnOvl:0.146,nm:["+14.3%","+11.2%","0.64","0.29"],rm:[],hi:[["unfiltered",12.33,0],["curation",12.33,0],["dumps",12.33,0],["guide-rag",12.33,0],["evidence-driven",12.33,0],["guidelines",12.33,0]],lo:[["rag",6.31,76.2],["retrieval",6.78,52.4],["abstract",7.69,57.1],["across",7.81,42.9]]},
+        submodular_information_selection_2018:{sem:0.842,lex:0.564,clm:1.0,kl:4.07,ce:10.57,ex:1.16,oov:0.4,b100:593.0,nnId:"calibrated_evoi_decision_theory_2019",nnCos:0.159,nnOvl:0.159,nm:["0.15","0.35","+19.4%","1,000 tok"],rm:[],hi:[["maximization",12.32,0],["diverse",12.32,0],["foundations",12.32,0],["greedy",12.32,0],["approximation",12.32,0],["knapsack",12.32,0]],lo:[["retrieval",6.9,52.4],["context",6.97,38.1],["cosine",7.47,33.3],["abstract",7.68,57.1]]},
+        arxiv_2602_agent_memory_evolution_survey:{sem:0.87,lex:0.57,clm:0.935,kl:4.56,ce:10.53,ex:1.11,oov:0.424,b100:560.7,nnId:"arxiv_2505_rethinking_agent_memory_taxonomy",nnCos:0.132,nnOvl:0.132,nm:["2.5x","1.35x","10.2%","+28%"],rm:["1.9%"],hi:[["admission",12.34,0],["meta-analysis",12.34,0],["cost",12.34,0],["governed",12.34,0],["gating",12.34,0],["append-only",12.34,0]],lo:[["rag",6.31,76.2],["memory",7.05,23.8],["abstract",7.69,57.1],["consolidation",7.81,28.6]]},
+        arxiv_2505_rethinking_agent_memory_taxonomy:{sem:0.838,lex:0.573,clm:0.968,kl:4.39,ce:10.57,ex:1.15,oov:0.417,b100:697.8,nnId:"arxiv_2604_memory_metabolism_gist",nnCos:0.166,nnOvl:0.166,nm:[],rm:[],hi:[["management",12.33,0],["operations",12.33,0],["taxonomy",12.33,0],["rethinking",12.33,0],["attribution",12.33,0],["unify",12.33,0]],lo:[["retrieval",6.78,52.4],["memory",7.2,23.8],["llm",7.38,38.1],["abstract",7.69,57.1]]},
+        arxiv_2603_pathrag_flow_pruning:{sem:0.764,lex:0.657,clm:0.98,kl:4.42,ce:10.75,ex:1.33,oov:0.5,b100:680.2,nnId:"recap_zero_rag_mastery_pruning_hype",nnCos:0.241,nnOvl:0.241,nm:["53.4%","+9.1%","44.0%","37.8%"],rm:[],hi:[["path",12.29,0],["relational",12.29,0],["flow-based",12.29,0],["pathrag",12.29,0],["graph-augmented",12.29,0],["conflation",12.29,0]],lo:[["rag",6.51,75.0],["retrieval",6.8,50.0],["context",7.08,35.0],["abstract",7.65,60.0]]},
+        calibrated_evoi_decision_theory_2019:{sem:0.844,lex:0.547,clm:0.971,kl:4.31,ce:10.61,ex:1.19,oov:0.367,b100:652.6,nnId:"submodular_information_selection_2018",nnCos:0.159,nnOvl:0.159,nm:["0.48","0.80","0.55","65%"],rm:[],hi:[["attention",12.32,0],["decision",12.32,0],["downstream",12.32,0],["evoi",12.32,0],["ranking",12.32,0],["distractionrisk",12.32,0]],lo:[["context",7.12,38.1],["abstract",7.68,57.1],["tokens",7.8,38.1],["executive",8.24,23.8]]},
+        intro_cosine_similarity_numpy_tutorial_2022:{sem:0.802,lex:0.51,clm:0.963,kl:4.63,ce:10.37,ex:0.93,oov:0.378,b100:548.0,nnId:"deprecated_2023_chunk_size_heuristics",nnCos:0.211,nnOvl:0.211,nm:[],rm:[],hi:[["beginner",12.35,0],["guide",12.35,0],["python",12.35,0],["numpy",12.35,0],["basic",12.35,0],["dot",12.35,0]],lo:[["rag",6.42,76.2],["llm",7.49,38.1],["cosine",7.71,33.3],["text",7.71,19.0]]},
+        arxiv_2104_early_dense_retrieval_benchmark:{sem:0.758,lex:0.384,clm:1.0,kl:4.24,ce:10.05,ex:0.59,oov:0.274,b100:620.5,nnId:"hot_take_4k_context_rag_dead_2023",nnCos:0.256,nnOvl:0.256,nm:["4k"],rm:[],hi:[["fixed",12.34,0],["pure",12.34,0],["static",12.34,0],["bi-encoder",12.34,0],["wikipedia",12.34,0],["hard-capping",12.34,0]],lo:[["rag",6.32,76.2],["retrieval",7.06,52.4],["context",7.06,38.1],["cosine",7.59,33.3]]},
+        deprecated_2023_chunk_size_heuristics:{sem:0.768,lex:0.467,clm:0.889,kl:4.77,ce:10.18,ex:0.73,oov:0.367,b100:670.9,nnId:"hot_take_4k_context_rag_dead_2023",nnCos:0.239,nnOvl:0.239,nm:[],rm:["4k"],hi:[["caps",12.36,0],["size",12.36,0],["tips",12.36,0],["ada-002",12.36,0],["blending",12.36,0],["outdated",12.36,0]],lo:[["rag",6.38,76.2],["context",7.07,38.1],["pruning",7.23,28.6],["cosine",7.71,33.3]]},
+        hot_take_4k_context_rag_dead_2023:{sem:0.752,lex:0.212,clm:0.812,kl:4.51,ce:9.33,ex:-0.14,oov:0.204,b100:621.9,nnId:"arxiv_2104_early_dense_retrieval_benchmark",nnCos:0.256,nnOvl:0.256,nm:["4,096 tok"],rm:["4k"],hi:[["impossible",12.37,0],["ceiling",12.37,0],["multi-paper",12.37,0],["stuck",12.37,0],["permanent",12.37,0]],lo:[["rag",6.39,76.2],["memory",6.94,23.8],["context",7.08,38.1],["llm",7.41,38.1]]},
+        arxiv_2511_zero_rag_mastery_pruning:{sem:0.78,lex:0.62,clm:0.962,kl:4.18,ce:10.58,ex:1.21,oov:0.44,b100:635.0,nnId:"arxiv_2603_pathrag_flow_pruning",nnCos:0.209,nnOvl:0.209,nm:["0.85","41.2%","+6.8%","3.4x"],rm:[],hi:[["masteryscore",12.28,0],["ablations",12.28,0],["cloze-completion",12.28,0],["contrarian",12.28,0],["perplexity",12.28,0],["hyperparameters",12.28,0]],lo:[["rag",6.4,75.0],["retrieval",6.79,50.0],["abstract",7.64,60.0],["llm",7.64,40.0]]},
+        explainer_zero_rag_llm_pruning_summary:{sem:0.356,lex:0.193,clm:0.5,kl:4.15,ce:9.6,ex:0.14,oov:0.102,b100:578.2,nnId:"recap_zero_rag_mastery_pruning_hype",nnCos:0.626,nnOvl:0.678,nm:[],rm:["41.2%","+6.8%"],hi:[["digest",12.36,0],["subscribe",12.36,0],["weekly",12.36,0],["newsletter",12.36,0]],lo:[["rag",6.34,76.2],["pruning",7.31,28.6],["llm",7.5,38.1],["tokens",7.84,38.1]]},
+        recap_zero_rag_mastery_pruning_hype:{sem:0.317,lex:0.201,clm:0.412,kl:4.12,ce:9.5,ex:0.03,oov:0.143,b100:575.6,nnId:"arxiv_2511_zero_rag_mastery_pruning",nnCos:0.523,nnOvl:0.718,nm:[],rm:["41.2%","+6.8%","0.85"],hi:[["mind-blowing",12.36,0],["tricks",12.36,0],["busy",12.36,0],["exciting",12.36,0]],lo:[["rag",6.43,76.2],["retrieval",6.8,52.4],["pruning",7.4,28.6],["tokens",7.83,38.1]]},
+        rehash_deterministic_freshness_rag_2026:{sem:0.261,lex:0.233,clm:0.045,kl:4.57,ce:9.87,ex:0.41,oov:0.091,b100:661.9,nnId:"arxiv_2606_deterministic_freshness_supersession",nnCos:0.606,nnOvl:0.832,nm:[],rm:["28.4%","2.1%"],hi:[["beats",12.36,0],["another",12.36,0],["conflicting",10.78,1],["corrections",10.78,1]],lo:[["rag",6.38,76.2],["context",6.93,38.1],["llm",7.41,38.1],["corpora",8.66,28.6]]},
+        quick_take_pathrag_graph_pruning:{sem:0.244,lex:0.113,clm:0.055,kl:4.1,ce:9.41,ex:-0.06,oov:0.032,b100:689.6,nnId:"arxiv_2603_pathrag_flow_pruning",nnCos:0.589,nnOvl:0.847,nm:[],rm:["53.4%","+9.1%"],hi:[["explainer",12.36,0],["architectures",10.77,1],["baselines",10.77,1],["degrade",10.77,1]],lo:[["rag",6.38,76.2],["retrieval",6.8,52.4],["context",7.07,38.1],["pruning",7.5,28.6]]}
+      },
+      timeline: [
+        [1,"actr_spaced_activation_memory_2016",1.0,0.0,1],[2,"submodular_information_selection_2018",0.984,0.039,1],[3,"calibrated_evoi_decision_theory_2019",0.928,0.159,1],[4,"arxiv_2104_early_dense_retrieval_benchmark",0.928,0.149,1],[5,"intro_cosine_similarity_numpy_tutorial_2022",0.93,0.108,1],[6,"hot_take_4k_context_rag_dead_2023",0.712,0.256,1],[7,"deprecated_2023_chunk_size_heuristics",0.803,0.239,1],[8,"arxiv_2505_rethinking_agent_memory_taxonomy",0.919,0.141,1],[9,"arxiv_2510_guide_rag_curated_evidence",0.879,0.12,1],[10,"arxiv_2511_zero_rag_mastery_pruning",0.845,0.148,1],[11,"recap_zero_rag_mastery_pruning_hype",0.354,0.718,0],[12,"explainer_zero_rag_llm_pruning_summary",0.383,0.678,0],[13,"arxiv_2512_negative_results_naive_lru",0.919,0.134,1],[14,"arxiv_2602_agent_memory_evolution_survey",0.84,0.132,1],[15,"arxiv_2603_pathrag_flow_pruning",0.831,0.241,1],[16,"quick_take_pathrag_graph_pruning",0.186,0.847,0],[17,"arxiv_2604_memory_metabolism_gist",0.829,0.166,1],[18,"arxiv_2606_deterministic_freshness_supersession",0.83,0.153,1],[19,"rehash_deterministic_freshness_rag_2026",0.209,0.832,0],[20,"arxiv_2607_skill_kd_procedural_agents",0.896,0.17,1],[21,"hybrid_fts5_mmr_production_lessons_2026",0.871,0.162,1],[22,"postmortem_echo_blogs_corrupted_briefings_2026",0.83,0.175,1]
+      ]
+    };
+
+    const MOBILE_CAND_PRESETS = {
+      novel: {
+        title: "Sparse Autoencoder Feature Steering in Reasoning Models (2026)",
+        text: "Mechanistic interpretability via monosemantic sparse autoencoders (SAEs) with 131,072 latents isolates causal steering circuits that reduce sycophancy by 47.3% on TruthfulQA while preserving 94.8% accuracy on GSM8K."
+      },
+      echo: {
+        title: "Yet Another Zero-RAG Mastery Pruning Summary Blog",
+        text: "External RAG corpora store millions of tokens of textbook explanations that modern large language models already encode in parametric weights. Zero-RAG uses a Mastery-Score >= 0.85 probe achieving 41.2% active index reduction and +6.8% F1 gain on multi-hop QA benchmarks."
+      },
+      delta: {
+        title: "Field Benchmark: Adding Hybrid BM25 + Warm Gists to Medical Triage Agents",
+        text: "Applying four-tier memory metabolism and SQLite FTS5 BM25 on 85,000 clinical triage notes cut median retrieval latency from 420ms to 68ms while reducing dosage hallucination rates by 61.5% across 1,200 clinician-audited cases."
+      }
+    };
+
+    const MOBILE_STOP = new Set(["the","and","for","that","with","this","from","are","was","were","into","over","than","when","where","which","while","will","your","our","their","these","those","have","has","had","can","not","but","all","any","how","why","what","who","use","using","only","via","per","also","more","most","such","very","each","both","under","about"]);
+    let selectedSurpriseId = "arxiv_2607_skill_kd_procedural_agents";
+
+    function surpriseVerdict(score, ovl) {
+      if (ovl >= 0.68 || score < 0.38) return { code:"redundant_echo", short:"REDUNDANT ECHO", label:"Redundant / Echo (Extract Delta Only or Reject)", col:"var(--error)" };
+      if (score >= 0.62) return { code:"admit_hot", short:"ADMIT HOT", label:"High Information Gain (Admit to Tier 0: Hot)", col:"var(--success)" };
+      return { code:"consolidate_warm", short:"WARM GIST", label:"Moderate Novelty (Consolidate to Tier 1: Warm Gist)", col:"var(--warning)" };
+    }
+
+    function getSurpriseWeights() {
+      const a = parseFloat(document.getElementById("s-sw-sem").value);
+      const b = parseFloat(document.getElementById("s-sw-lex").value);
+      const c = parseFloat(document.getElementById("s-sw-clm").value);
+      const s = a + b + c || 1;
+      return { sem: a / s, lex: b / s, clm: c / s };
+    }
+
+    function renderSurprise() {
+      const w = getSurpriseWeights();
+      document.getElementById("v-sw-sem").textContent = w.sem.toFixed(2);
+      document.getElementById("v-sw-lex").textContent = w.lex.toFixed(2);
+      document.getElementById("v-sw-clm").textContent = w.clm.toFixed(2);
+
+      const byId = Object.fromEntries(BUNDLE.chunks.map(c => [c.id, c]));
+      const scored = BUNDLE.chunks.map(c => {
+        const s = SURPRISE_DATA.items[c.id];
+        const comp = Math.max(0, Math.min(1, w.sem * s.sem + w.lex * s.lex + w.clm * s.clm));
+        const verdict = surpriseVerdict(comp, s.nnOvl);
+        return { ...c, ...s, comp, verdict };
+      }).sort((a, b) => b.comp - a.comp);
+
+      const highN = scored.filter(x => x.verdict.code === "admit_hot").length;
+      const redN = scored.filter(x => x.verdict.code === "redundant_echo").length;
+      document.getElementById("surp-summary-pill").textContent = `${highN} High · ${redN} Echo`;
+
+      // Arrival-Order Timeline SVG (12px min labels)
+      const svg = document.getElementById("m-arrival-svg");
+      const W = 360, H = 155, pL = 34, pR = 10, pT = 18, pB = 26;
+      const pw = W - pL - pR, ph = H - pT - pB;
+      const tl = SURPRISE_DATA.timeline;
+      const barW = Math.max(7, (pw / tl.length) - 3);
+      let html = `
+        <line x1="${pL}" y1="${pT}" x2="${pL}" y2="${H-pB}" stroke="var(--border)"/>
+        <line x1="${pL}" y1="${H-pB}" x2="${W-pR}" y2="${H-pB}" stroke="var(--border)"/>
+        <line x1="${pL}" y1="${pT+ph*0.38}" x2="${W-pR}" y2="${pT+ph*0.38}" stroke="var(--success)" stroke-dasharray="3,3" opacity="0.6"/>
+        <text x="${pL-4}" y="${pT+4}" text-anchor="end" font-size="12" fill="var(--muted-foreground)">100</text>
+        <text x="${pL-4}" y="${pT+ph*0.5+4}" text-anchor="end" font-size="12" fill="var(--muted-foreground)">50</text>
+        <text x="${pL-4}" y="${H-pB+2}" text-anchor="end" font-size="12" fill="var(--muted-foreground)">0</text>
+        <text x="${pL}" y="${H-6}" font-size="12" fill="var(--muted-foreground)">2016</text>
+        <text x="${pL+pw*0.5}" y="${H-6}" text-anchor="middle" font-size="12" fill="var(--muted-foreground)">2025</text>
+        <text x="${W-pR}" y="${H-6}" text-anchor="end" font-size="12" fill="var(--muted-foreground)">2026</text>
+      `;
+      tl.forEach(([ord, cid, arrS, priorOvl, isCanon], i) => {
+        const x = pL + 2 + i * (pw / tl.length);
+        const bh = Math.max(5, arrS * ph);
+        const y = pT + ph - bh;
+        const col = !isCanon ? "var(--error)" : (arrS >= 0.62 ? "var(--success)" : "var(--warning)");
+        const isSel = cid === selectedSurpriseId;
+        html += `<rect class="cursor-pointer" onclick="selectSurpriseDoc('${cid}')" x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${bh.toFixed(1)}" rx="2.5" fill="${col}" fill-opacity="${isSel ? '1' : '0.78'}" stroke="${isSel ? 'var(--foreground)' : 'none'}" stroke-width="1.6"/>`;
+      });
+      svg.innerHTML = html;
+
+      // Selected Document Inspector
+      const sel = scored.find(x => x.id === selectedSurpriseId) || scored[0];
+      const nnDoc = byId[sel.nnId];
+      const barHTML = (lbl, val, col) => `
+        <div class="text-xs">
+          <div class="flex justify-between mb-0.5"><span class="text-[var(--muted-foreground)]">${lbl}</span><span class="font-mono font-bold">${Math.round(val*100)}%</span></div>
+          <div class="h-1.5 rounded-full bg-[var(--secondary)] overflow-hidden"><div style="width:${Math.round(val*100)}%;background:${col};" class="h-full"></div></div>
+        </div>
+      `;
+      document.getElementById("m-surprise-inspector").innerHTML = `
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <span class="text-xs font-mono font-bold px-2 py-0.5 rounded bg-[var(--secondary)]">${esc(sel.short)}</span>
+          <span class="text-xs font-bold px-2.5 py-0.5 rounded-full" style="background:${sel.verdict.col};color:var(--primary-foreground);">${sel.verdict.short} · ${Math.round(sel.comp*100)}%</span>
+        </div>
+        <div class="text-sm font-bold leading-snug">${esc(sel.t)}</div>
+        <div class="space-y-1.5">
+          ${barHTML("Vector Semantic Surprise (1 - NN overlap)", sel.sem, "var(--primary)")}
+          ${barHTML("Shannon Lexical Surprise (Excess Bits + OOV)", sel.lex, "var(--chart-4)")}
+          ${barHTML("Net-New Claim & Metric Delta", sel.clm, "var(--success)")}
+        </div>
+        <div class="p-2.5 rounded-lg bg-[var(--background)] border border-[var(--border)] text-xs space-y-1">
+          <div><span class="font-semibold">Closest Existing Doc:</span> ${esc(nnDoc ? nnDoc.t : "None")}</div>
+          <div class="font-mono text-[var(--muted-foreground)]">
+            overlap=${Math.round(sel.nnOvl*100)}% · H(c||D)=${sel.ce}b · Excess=${sel.ex >= 0 ? '+' : ''}${sel.ex}b/tok · D_KL=${sel.kl}b
+          </div>
+        </div>
+        <div class="space-y-1">
+          <div class="text-xs font-bold uppercase text-[var(--muted-foreground)]">Highest-Surprisal Terms (-log₂ P_corpus)</div>
+          <div class="flex flex-wrap gap-1.5">
+            ${sel.hi.map(([term, bits, df]) => `<span class="text-xs font-mono px-2 py-0.5 rounded-full border border-[var(--success)] text-[var(--success)]">${esc(term)} (${bits}b·df:${df})</span>`).join("")}
+          </div>
+        </div>
+        <div class="space-y-1">
+          <div class="text-xs font-bold uppercase text-[var(--muted-foreground)]">Common / Expected Corpus Terms</div>
+          <div class="flex flex-wrap gap-1.5">
+            ${sel.lo.map(([term, bits, pct]) => `<span class="text-xs font-mono px-2 py-0.5 rounded-full border border-[var(--border)] text-[var(--muted-foreground)]">${esc(term)} (${bits}b·${pct}%)</span>`).join("")}
+          </div>
+        </div>
+        <div class="space-y-1">
+          <div class="text-xs font-bold uppercase text-[var(--muted-foreground)]">Net-New vs. Already-Known Metrics</div>
+          <div class="flex flex-wrap gap-1.5">
+            ${sel.nm.map(m => `<span class="text-xs font-mono px-2 py-0.5 rounded-full bg-[var(--primary)]/15 text-[var(--primary)] font-semibold">+ ${esc(m)}</span>`).join("")}
+            ${sel.rm.map(m => `<span class="text-xs font-mono px-2 py-0.5 rounded-full bg-[var(--error)]/15 text-[var(--error)] font-semibold">dup: ${esc(m)}</span>`).join("")}
+            ${(!sel.nm.length && !sel.rm.length) ? '<span class="text-xs text-[var(--muted-foreground)]">Qualitative note (no numeric metrics)</span>' : ''}
+          </div>
+        </div>
+      `;
+
+      // Leaderboard List
+      document.getElementById("m-surprise-list").innerHTML = scored.map(item => `
+        <button onclick="selectSurpriseDoc('${item.id}')" class="w-full text-left py-2.5 flex items-center justify-between gap-2 ${item.id === selectedSurpriseId ? 'bg-[var(--secondary)]/50 -mx-2 px-2 rounded-lg' : ''}">
+          <div class="min-w-0">
+            <div class="text-xs font-semibold truncate">${esc(item.t)}</div>
+            <div class="text-xs font-mono text-[var(--muted-foreground)] mt-0.5">
+              excess ${item.ex >= 0 ? '+' : ''}${item.ex}b · overlap ${Math.round(item.nnOvl*100)}% · claim ${Math.round(item.clm*100)}%
+            </div>
+          </div>
+          <span class="text-xs font-mono font-bold px-2 py-1 rounded-lg shrink-0" style="background:${item.verdict.col};color:var(--primary-foreground);">${Math.round(item.comp*100)}%</span>
+        </button>
+      `).join("");
+
+      if (!document.getElementById("m-cand-title").value) {
+        applyMobileCandPreset("novel");
+      } else {
+        scoreMobileCandidate(true);
+      }
+    }
+
+    function selectSurpriseDoc(id) {
+      selectedSurpriseId = id;
+      renderSurprise();
+    }
+
+    function applyMobileCandPreset(key) {
+      const p = MOBILE_CAND_PRESETS[key];
+      if (!p) return;
+      document.getElementById("m-cand-title").value = p.title;
+      document.getElementById("m-cand-text").value = p.text;
+      scoreMobileCandidate(false);
+    }
+
+    function scoreMobileCandidate(silent = false) {
+      const title = document.getElementById("m-cand-title").value.trim();
+      const text = document.getElementById("m-cand-text").value.trim();
+      if (title.length < 2 || text.length < 8) {
+        if (!silent) showToast("Enter a title & short paragraph first");
+        return;
+      }
+      const full = `${title} ${text}`;
+      const rawToks = (full.toLowerCase().match(/[a-z][a-z0-9_\-]{2,}/g) || []).filter(t => !MOBILE_STOP.has(t));
+      if (!rawToks.length) return;
+
+      const cCounts = {};
+      rawToks.forEach(t => { cCounts[t] = (cCounts[t] || 0) + 1; });
+      const cTotal = rawToks.length;
+      const alpha = 0.5;
+      const denom = SURPRISE_DATA.bgTotal + alpha * (SURPRISE_DATA.vocabSize + Object.keys(cCounts).length);
+
+      let ce = 0, kl = 0, unseen = 0;
+      const termBits = [];
+      for (const [term, cnt] of Object.entries(cCounts)) {
+        const pC = cnt / cTotal;
+        const bgEntry = SURPRISE_DATA.topBg[term];
+        const bgC = bgEntry ? bgEntry[0] : 0;
+        const df = bgEntry ? bgEntry[1] : 0;
+        if (bgC === 0) unseen += cnt;
+        const pBg = (bgC + alpha) / denom;
+        const bits = -Math.log2(Math.max(1e-12, pBg));
+        ce += pC * bits;
+        kl += pC * Math.log2(Math.max(1e-12, pC / pBg));
+        termBits.push({ term, bits: +bits.toFixed(2), df });
+      }
+      const excess = ce - SURPRISE_DATA.corpusEntropy;
+      const oov = unseen / cTotal;
+      const lexSurp = Math.max(0, Math.min(1, 0.55 * Math.max(0, Math.min(1, (excess + 0.6) / 3.2)) + 0.45 * Math.min(1, oov * 1.45)));
+
+      // Semantic overlap against existing 22 corpus documents (asymmetric containment + Jaccard)
+      const candSet = new Set(rawToks);
+      let bestOvl = 0, bestDoc = BUNDLE.chunks[0];
+      for (const doc of BUNDLE.chunks) {
+        const docText = `${doc.t} ${doc.gist} ${doc.spans.map(s => s.t).join(" ")}`.toLowerCase();
+        const dSet = new Set((docText.match(/[a-z][a-z0-9_\-]{2,}/g) || []).filter(t => !MOBILE_STOP.has(t)));
+        let inter = 0;
+        candSet.forEach(w => { if (dSet.has(w)) inter++; });
+        const contain = inter / Math.max(1, Math.min(candSet.size, dSet.size));
+        const jacc = inter / Math.max(1, candSet.size + dSet.size - inter);
+        const ovl = Math.min(0.98, 0.65 * contain + 0.35 * jacc);
+        if (ovl > bestOvl) { bestOvl = ovl; bestDoc = doc; }
+      }
+      const semSurp = Math.max(0, Math.min(1, 1 - bestOvl));
+
+      // Net-new vs already-known metrics
+      const foundMetrics = [...new Set((full.match(/[+\-]?\d+(?:,\d{3})*(?:\.\d+)?\s*(?:%|x|ms|k|m|tokens?)|0\.\d{2,3}/gi) || []).map(x => x.trim()))];
+      const knownSet = new Set(SURPRISE_DATA.knownMetrics);
+      const novelM = foundMetrics.filter(m => !knownSet.has(m.toLowerCase().replace(/[, ]+/g, "")));
+      const dupM = foundMetrics.filter(m => knownSet.has(m.toLowerCase().replace(/[, ]+/g, "")));
+      let clmSurp = Math.max(0.05, Math.min(1, oov * 1.15 + (novelM.length ? 0.25 : 0) - (dupM.length && !novelM.length ? 0.55 : 0)));
+      if (foundMetrics.length && !novelM.length) clmSurp = Math.min(clmSurp, 0.18);
+
+      const w = getSurpriseWeights();
+      const comp = Math.max(0, Math.min(1, w.sem * semSurp + w.lex * lexSurp + w.clm * clmSurp));
+      const verdict = surpriseVerdict(comp, bestOvl);
+      termBits.sort((a, b) => b.bits - a.bits);
+
+      document.getElementById("m-cand-output").innerHTML = `
+        <div class="p-3 rounded-xl bg-[var(--background)] border space-y-2 text-xs" style="border-color:${verdict.col};">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <span class="text-base font-mono font-bold">Surprise: ${(comp*100).toFixed(1)}%</span>
+            <span class="px-2.5 py-0.5 rounded-full font-bold" style="background:${verdict.col};color:var(--primary-foreground);">${verdict.short}</span>
+          </div>
+          <div class="text-[var(--muted-foreground)]">
+            <span class="font-semibold text-[var(--foreground)]">Verdict:</span> ${esc(verdict.label)}<br/>
+            <span class="font-semibold text-[var(--foreground)]">Closest Existing:</span> ${esc(bestDoc.t)} (${Math.round(bestOvl*100)}% overlap)
+          </div>
+          <div class="grid grid-cols-3 gap-1.5 font-mono text-center">
+            <div class="p-1.5 rounded bg-[var(--card)] border border-[var(--border)]">Sem: <b>${Math.round(semSurp*100)}%</b></div>
+            <div class="p-1.5 rounded bg-[var(--card)] border border-[var(--border)]">Bits: <b>${excess>=0?'+':''}${excess.toFixed(2)}b</b></div>
+            <div class="p-1.5 rounded bg-[var(--card)] border border-[var(--border)]">Claims: <b>${Math.round(clmSurp*100)}%</b></div>
+          </div>
+          <div class="flex flex-wrap gap-1">
+            ${termBits.slice(0, 5).map(t => `<span class="font-mono px-2 py-0.5 rounded-full border border-[var(--success)] text-[var(--success)]">${esc(t.term)} (${t.bits}b)</span>`).join("")}
+            ${dupM.map(m => `<span class="font-mono px-2 py-0.5 rounded-full bg-[var(--error)]/15 text-[var(--error)] font-semibold">already in KB: ${esc(m)}</span>`).join("")}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderAll() {
+      syncControlsUI();
+      computeCorpus();
+      renderKPIs();
+      renderDecaySVG();
+      renderMapAndList();
+      renderEchoAndDrift();
+      renderLab();
+      renderSurprise();
+      renderSleepAndYaml();
+    }
+
+    // ================= INTERACTIONS =================
+
+    function openTab(tab) {
+      currentTab = tab;
+      ["learn", "surprise", "tune", "map", "echo", "lab", "sleep"].forEach(t => {
+        document.getElementById(`panel-${t}`).classList.toggle("hidden", t !== tab);
+        const btn = document.getElementById(`tab-${t}`);
+        if (t === tab) {
+          btn.className = "nav-btn text-xs px-3 py-2 rounded-lg font-semibold border border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)]";
+        } else {
+          btn.className = "nav-btn text-xs px-3 py-2 rounded-lg font-semibold border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)]";
+        }
+      });
+    }
+
+    function setTaskMode(mode) {
+      currentMode = mode;
+      ["qa", "research_summary", "executive_briefing"].forEach(m => {
+        const b = document.getElementById(`lens-${m}`);
+        if (m === mode) {
+          b.className = "lens-btn text-xs py-2 rounded-lg font-semibold bg-[var(--primary)] text-[var(--primary-foreground)]";
+        } else {
+          b.className = "lens-btn text-xs py-2 rounded-lg font-semibold text-[var(--muted-foreground)]";
+        }
+      });
+      renderAll();
+    }
+
+    function onWeightChange() {
+      const raw = {
+        rel: parseFloat(document.getElementById("s-w-rel").value),
+        nov: parseFloat(document.getElementById("s-w-nov").value),
+        auth: parseFloat(document.getElementById("s-w-auth").value),
+        rec: parseFloat(document.getElementById("s-w-rec").value),
+        util: parseFloat(document.getElementById("s-w-util").value)
+      };
+      const sum = raw.rel + raw.nov + raw.auth + raw.rec + raw.util || 1;
+      policy.modes[currentMode].w = {
+        rel: raw.rel / sum, nov: raw.nov / sum, auth: raw.auth / sum, rec: raw.rec / sum, util: raw.util / sum
+      };
+      renderAll();
+    }
+
+    function onPolicyChange() {
+      const m = policy.modes[currentMode];
+      m.mmr = parseFloat(document.getElementById("s-mmr").value);
+      m.deriv = parseFloat(document.getElementById("s-deriv").value);
+      m.sup = parseFloat(document.getElementById("s-super").value);
+      const hc = parseFloat(document.getElementById("s-hotcut").value);
+      policy.metabolism.hotCut = hc;
+      policy.metabolism.warmCut = Math.max(0.18, +(hc - 0.30).toFixed(2));
+      policy.metabolism.coldCut = Math.max(0.05, +(hc - 0.50).toFixed(2));
+      policy.metabolism.sbEnabled = document.getElementById("c-sb").checked;
+      policy.metabolism.echoEnabled = document.getElementById("c-echo").checked;
+      policy.metabolism.superEnabled = document.getElementById("c-super").checked;
+      renderAll();
+    }
+
+    function onDecayChange() {
+      policy.priors.empirical_paper.hl = parseInt(document.getElementById("s-hl-emp").value, 10);
+      policy.priors.engineering_blog.hl = parseInt(document.getElementById("s-hl-eng").value, 10);
+      policy.priors.news_commentary_blog.hl = parseInt(document.getElementById("s-hl-news").value, 10);
+      renderAll();
+    }
+
+    function onEchoTauChange() {
+      policy.metabolism.tau = parseFloat(document.getElementById("s-tau").value);
+      renderAll();
+    }
+
+    function addCitationSpike() {
+      const day = Math.min(1650, 260 + citationSpikes.length * 360);
+      citationSpikes.push(day);
+      renderDecaySVG();
+      showToast(`Added ACT-R citation spike at day ${day}`);
+    }
+
+    function clearCitationSpikes() {
+      citationSpikes = [];
+      renderDecaySVG();
+    }
+
+    function selectChunk(id) {
+      selectedChunkId = id;
+      renderMapAndList();
+    }
+
+    function jumpInspect(id) {
+      selectedChunkId = id;
+      openTab("map");
+      renderMapAndList();
+    }
+
+    function citeChunk(id) {
+      const cur = evalState.find(c => c.id === id);
+      const nextU = Math.min(0.98, +(cur.util * 0.8 + 0.2).toFixed(3));
+      customUtility[id] = nextU;
+      renderAll();
+      showToast(`Cited ${cur.short} → Utility EMA ${(nextU*100).toFixed(0)}%`);
+    }
+
+    function restoreToHot(id) {
+      restoredHot.add(id);
+      renderAll();
+      showToast("Restored chunk to Tier 0 (Hot)");
+    }
+
+    function toggleMatureUsage() {
+      matureUsage = !matureUsage;
+      customUtility = {};
+      renderAll();
+      showToast(matureUsage ? "Mature usage: 4 quadrants visible" : "Cold-start: all docs start at 0.50 prior");
+    }
+
+    function toggleEdge(edgeId) {
+      edgeVerified[edgeId] = !edgeVerified[edgeId];
+      renderAll();
+      showToast(edgeVerified[edgeId] ? "Verified supersession edge" : "Unverified supersession edge");
+    }
+
+    function selectQuery(qid) {
+      activeQueryId = qid;
+      const gq = BUNDLE.queries.find(q => q.id === qid);
+      if (gq) setTaskMode(gq.mode);
+      renderLab();
+    }
+
+    function setSkill(st) {
+      skillStatus = st;
+      renderSleepAndYaml();
+      showToast(`Skill marked ${st.toUpperCase()}`);
+    }
+
+    function showLesson(title, body) {
+      document.getElementById("lesson-title").textContent = title;
+      document.getElementById("lesson-body").textContent = body;
+      document.getElementById("lesson-banner").classList.remove("hidden");
+    }
+
+    function dismissLesson() {
+      document.getElementById("lesson-banner").classList.add("hidden");
+    }
+
+    function runExperiment(name) {
+      policy = defaultPolicyState();
+      matureUsage = true;
+      customUtility = {};
+      restoredHot = new Set();
+      edgeVerified = Object.fromEntries(BUNDLE.edges.map(e => [e.id, e.verified]));
+
+      if (name === "data_surprise") {
+        selectedSurpriseId = "quick_take_pathrag_graph_pruning";
+        applyMobileCandPreset("echo");
+        renderSurprise();
+        openTab("surprise");
+        showLesson(
+          "DATA SURPRISE LAB · Comparing Against Existing KB",
+          "We just tested a Zero-RAG recap blog against your existing 22 notes: notice how 41.2% and +6.8% get flagged 'already in KB' and Surprise plunges into REDUNDANT ECHO! Now tap 'Novel SAE Paper' above to watch Excess Surprisal jump past +2.0 bits/tok (ADMIT HOT)."
+        );
+      } else if (name === "sleeping_beauty") {
+        policy.metabolism.hotCut = 0.86;
+        policy.metabolism.warmCut = 0.72;
+        policy.metabolism.coldCut = 0.62;
+        policy.metabolism.sbEnabled = true;
+        selectedChunkId = "actr_spaced_activation_memory_2016";
+        renderAll();
+        openTab("map");
+        showLesson(
+          "LAB 1 · Sleeping Beauty Guardrail Active",
+          "Thresholds were tightened aggressively (Hot ≥ 0.86). ACT-R 2016 has low citation utility (12%), so naive LRU would archive it to Cold—but the Sleeping Beauty Guardrail rescued it into Warm Gist! Go to Tab 3 (Tune & Decay) and uncheck 'Sleeping Beauty Guardrail' to watch it drop."
+        );
+      } else if (name === "echo_collapse") {
+        activeQueryId = "Q01";
+        setTaskMode("qa");
+        openTab("lab");
+        showLesson(
+          "LAB 2 · Echo-Cluster Collapse on Zero-RAG",
+          "Look at Naive RAG Top-5 on Q01: two derivative hype blogs (Echo:Zero1 & Echo:Zero2) crowd the top 3 slots! Your EVoI + MMR policy evicts both echoes, keeps the canonical arXiv paper, and trims low-value padding tokens."
+        );
+      } else if (name === "stale_supersession") {
+        activeQueryId = "Q10";
+        setTaskMode("executive_briefing");
+        openTab("echo");
+        showLesson(
+          "LAB 3 · Epistemic Supersession Radar",
+          "In Executive Briefing mode (Q10), the 2023 '4k Context' hot take scores #2 on naive cosine relevance! Because its `supersedes` edge is VERIFIED below, it gets damped to 0.15× (100% Temporal Accuracy). Tap 'Unverify' on e4 and check Tab 6 (Pareto & Diff) to see stale leakage reappear!"
+        );
+      } else if (name === "pareto_sweetspot") {
+        activeQueryId = "Q10";
+        setTaskMode("executive_briefing");
+        document.getElementById("s-ret-sweep").value = 65;
+        renderAll();
+        openTab("lab");
+        showLesson(
+          "LAB 4 · Counterfactual Pareto Frontier",
+          "Drag the 'What-If Active Corpus Retention' slider from 100% down to 15%. Notice Value Density climbs as Echo Magnets and Dead Weight drop out while Regret Rate stays 0%—until you prune past ~40% and hit the regret cliff."
+        );
+      }
+    }
+
+    function resetModeWeights() {
+      policy.modes[currentMode] = defaultPolicyState().modes[currentMode];
+      renderAll();
+      showToast("Reset task mode weights");
+    }
+
+    function resetAll() {
+      policy = defaultPolicyState();
+      matureUsage = true;
+      customUtility = {};
+      restoredHot = new Set();
+      citationSpikes = [];
+      edgeVerified = Object.fromEntries(BUNDLE.edges.map(e => [e.id, e.verified]));
+      dismissLesson();
+      setTaskMode("qa");
+      showToast("Workbench reset to optimal defaults");
+    }
+
+    function copyYaml() {
+      const text = document.getElementById("yaml-pre").textContent;
+      navigator.clipboard.writeText(text).then(() => {
+        showToast("Copied rag_value_policy.yaml!");
+      }).catch(() => {
+        showToast("Select and copy the YAML block below");
+      });
+    }
+
+    function closeAllSurpriseTips(ev) {
+      if (ev) ev.stopPropagation();
+      ["sem", "lex", "clm"].forEach(k => {
+        const el = document.getElementById(`tip-wrap-${k}`);
+        if (el) el.classList.remove("tip-open");
+      });
+    }
+
+    function toggleSurpriseTip(key, ev) {
+      if (ev) ev.stopPropagation();
+      const target = document.getElementById(`tip-wrap-${key}`);
+      if (!target) return;
+      const willOpen = !target.classList.contains("tip-open");
+      closeAllSurpriseTips();
+      if (willOpen) target.classList.add("tip-open");
+    }
+
+    if (typeof document !== "undefined" && document.addEventListener) {
+      document.addEventListener("click", (ev) => {
+        if (!ev.target || !ev.target.closest || !ev.target.closest(".surprise-tip-wrap")) {
+          closeAllSurpriseTips();
+        }
+      });
+      document.addEventListener("keydown", (ev) => {
+        if (ev.key === "Escape") closeAllSurpriseTips();
+      });
+    }
+
+    function toggleStandaloneTheme() {
+      const root = document.documentElement;
+      const isLight = root.classList.toggle("light");
+      const btn = document.getElementById("theme-toggle-btn");
+      if (btn) btn.textContent = isLight ? "Dark" : "Light";
+      renderAll();
+    }
+
+    // Boot
+    openTab("learn");
+    setTaskMode("qa");
+    window.addEventListener("themechange", renderAll);
+  </script>
+</body>
+</html>
